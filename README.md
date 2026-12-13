@@ -235,3 +235,12 @@ ayarlar) tamamen silinir; Mac'teki orijinal `.exe` dosyanız silinmez. Uygulamay
 - Windows alanlarını taşıma ve disk eşleme kodu, sahte alanlar ve geçici disk görüntüleriyle ayrı test programlarında doğrulandı ✅.
 - **Denenmeyenler:** mağazadaki diğer programlar ve oyunların kendisi, Claude'un Windows sürümü, .NET 8/10 kurulumu, D3DMetal
   (Game Porting Toolkit gerektirir), "Tam ekran" ve "Sabit boyutlu pencere" modları. Sorun çıkarsa **Günlüğü Göster** ekranındaki çıktı teşhis için yeterlidir.
+
+---
+
+## Lisans
+
+ModelPC Win [MIT lisansı](LICENSE) ile dağıtılır.
+
+Wine, DXVK, Visual C++, .NET, D3DMetal ve mağazadaki programlar bu lisansın kapsamında değildir; uygulamayla birlikte dağıtılmaz,
+kendi kaynaklarından indirilir ve kendi lisanslarına tabidir.
