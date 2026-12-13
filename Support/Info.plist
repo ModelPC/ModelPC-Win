@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>tr</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>tr</string>
+	</array>
+	<key>CFBundleDisplayName</key>
+	<string>ModelPC Win</string>
+	<key>CFBundleName</key>
+	<string>ModelPC Win</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 ModelPC</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>ModelPC Win, Rosetta 2 kurulumu için yönetici parolanızı isteyen macOS penceresini açar.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Masaüstündeki Windows programlarını ve bu programların açtığı dosyaları kullanabilmek için.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Belgeler klasöründeki Windows programlarını ve bu programların açtığı dosyaları kullanabilmek için.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>İndirilenler klasöründeki Windows programlarını ve kurulum dosyalarını kullanabilmek için.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Harici disklerdeki Windows programlarını ve Steam oyun kütüphanelerini kullanabilmek için.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Ağ disklerindeki (NAS) Windows programlarını ve Steam oyun kütüphanelerini kullanabilmek için.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Çalıştırdığınız bir Windows programı (ör. sesli sohbet) mikrofonu kullanmak istediğinde.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Çalıştırdığınız bir Windows programı (ör. görüntülü görüşme) kamerayı kullanmak istediğinde.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.modelpc.win.launch</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>modelpcwin</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.modelpc.win.program</string>
+			<key>UTTypeDescription</key>
+			<string>ModelPC Win programı</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Windows Programı</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.microsoft.windows-executable</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Windows Kurulum Paketi</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.microsoft.msi-installer</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

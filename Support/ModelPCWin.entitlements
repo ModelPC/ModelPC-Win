@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	  Uygulama sanal alanı (App Sandbox) bilinçli olarak KAPALI.
+	  ModelPC Win; Wine'ı indirip ~/Library/Application Support altına kurar,
+	  kendisi dışındaki çalıştırılabilir dosyaları (wine, wineserver) başlatır,
+	  kullanıcının seçtiği her konumdaki .exe dosyalarını okur ve
+	  Rosetta 2 kurulumu için softwareupdate aracını çağırır.
+	  Bunların hiçbiri sanal alan içinde mümkün değildir.
+	-->
+	<key>com.apple.security.app-sandbox</key>
+	<false/>
+	<!--
+	  Hardened Runtime AÇIK: başka süreçlerin bu uygulamaya kod enjekte etmesini
+	  (DYLD_INSERT_LIBRARIES, imzasız kitaplık yükleme, hata ayıklayıcı ile bağlanma) engeller.
+	  Wine alt süreçleri macOS'ta bu uygulamanın sorumluluğunda çalıştığı için, Windows
+	  programlarının kamera/mikrofon kullanabilmesi ve Rosetta kurulumu (osascript) için
+	  aşağıdaki izinler açıkça bildirilir.
+	-->
+	<key>com.apple.security.device.camera</key>
+	<true/>
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
+</dict>
+</plist>
