@@ -237,7 +237,7 @@ struct ProgramSettingsView: View {
                 }
             } footer: {
                 Text(isSteam
-                     ? "Steam, oyun kütüphanesi ekleyebilmeniz için takılı bütün diskleri görür; istemediklerinizi kapatın. Yeni bir disk taktıysanız Steam'i yeniden başlatın. NAS klasörünü önce Finder ▸ Git ▸ Sunucuya Bağlan ile açın."
+                     ? "Steam, oyun kütüphanesi ekleyebilmeniz için takılı bütün diskleri görür; istemediklerinizi kapatın. Yeni bir disk taktıysanız Steam'i yeniden başlatın. NAS klasörünü önce Finder ▸ Git ▸ Sunucuya Bağlan ile açın. NAS'tan açılan oyunlar çok yavaş yüklenir; oynayacağınız oyunu Steam ▸ Ayarlar ▸ Depolama'dan Mac'e veya harici bir SSD'ye taşıyın."
                      : "Açtığınız diskin tamamı bu Windows programına görünür; yalnızca güvendiğiniz programlar için açın. NAS klasörünü önce Finder ▸ Git ▸ Sunucuya Bağlan ile açın.")
                     .font(.caption).foregroundStyle(.secondary)
             }

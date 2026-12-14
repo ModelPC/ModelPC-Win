@@ -39,6 +39,10 @@ enum EnvironmentService {
         "RetinaMode"="\(settings.retinaMode ? "y" : "n")"
         "CaptureDisplaysForFullscreen"="\(settings.displayMode == .fullscreen ? "y" : "n")"
 
+        ; Çöken program hata penceresinde beklemesin: hemen kapansın, ayrıntı günlüğe yazılsın.
+        [HKEY_CURRENT_USER\\Software\\Wine\\WineDbg]
+        "ShowCrashDialog"=dword:00000000
+
         [HKEY_CURRENT_USER\\Control Panel\\Desktop]
         "LogPixels"=dword:\(dpiHex)
 

@@ -107,6 +107,7 @@ extension AppModel {
             let logHandle = try FileHandle.appending(to: logURL)
 
             MoltenVKPatch.apply()
+            Wow64Patch.apply()
             // Steam henüz kapalıyken oyunların başlatma seçeneklerini hazırla (ör. CS2 → -vulkan).
             // D3DMetal seçiliyse oyunlar DirectX 11'i onun üzerinden kullanır.
             if SteamSupport.isSteam(program.executableURL), program.settings.graphics != .d3dMetal {

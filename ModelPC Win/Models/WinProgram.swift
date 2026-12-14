@@ -95,7 +95,8 @@ struct ProgramSettings: Codable, Hashable {
     /// Ortamın (Windows alanının) kayıt defterine yazılması gereken ayarların özeti.
     /// Değiştiğinde, program başlatılmadan önce ayarlar yeniden uygulanır.
     var environmentSignature: String {
-        "\(windowsVersion.rawValue)|\(displayMode.rawValue)|\(retinaMode)"
+        // Sondaki sayı, her alana uygulanan ortak ayarlar değişince artırılır (2: çökme penceresi kapalı).
+        "\(windowsVersion.rawValue)|\(displayMode.rawValue)|\(retinaMode)|2"
     }
 
     // Eski kayıt dosyalarında eksik alan olsa bile açılabilsin diye elle çözümlüyoruz.
