@@ -11,7 +11,7 @@ struct StorageUsage: Equatable {
 }
 
 extension AppModel {
-    var anyProgramRunning: Bool { !runStates.isEmpty }
+    var anyProgramRunning: Bool { !runStates.isEmpty || !activeWineDesktops.isEmpty }
 
     /// Klasörlerin diskte kapladığı alanı hesaplar (arka planda).
     static func measureStorage() async -> StorageUsage {

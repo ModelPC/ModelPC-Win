@@ -39,6 +39,11 @@ struct AlertItem: Identifiable {
     var offersLog = false
 }
 
+enum AppWindowTarget: Equatable {
+    case main
+    case desktop
+}
+
 /// Uygulamanın tüm durumunu tutan merkezi model.
 @MainActor
 final class AppModel: ObservableObject {
@@ -47,10 +52,14 @@ final class AppModel: ObservableObject {
     // Kalıcı veriler
     @Published var programs: [WinProgram] = []
     @Published var environments: [UUID: WinEnvironment] = [:]
+    /// Bağımsız Wine Sanal Masaüstü penceresi için kullanılan ortak Windows alanı.
+    @Published var desktopEnvironmentID: UUID?
 
     // Çalışma anı durumu
     @Published var setupComplete: Bool
     @Published var runStates: [UUID: RunState] = [:]
+    /// Açık bağımsız Wine Sanal Masaüstü oturumları (ortam kimliği → durum).
+    @Published var activeWineDesktops: [UUID: RunState] = [:]
     @Published var preparingEnvironments: Set<UUID> = []
     @Published var addOnJobs: [UUID: AddOnJob] = [:]
     @Published var d3dMetalJob: String?
@@ -62,21 +71,47 @@ final class AppModel: ObservableObject {
 
     // Arayüz
     @Published var selection: UUID?
+    @Published private var modalWindow: AppWindowTarget = .main
+    /// Sayfaların ve soruların açılacağı pencere.
+    var activeWindow: AppWindowTarget {
+        get { modalWindow }
+        set {
+            // Açık bir sayfa veya soru varken pencere değişirse sayfa öbür pencerede baştan açılır ve yazılanlar kaybolur.
+            // Sayfanın penceresi görünmüyorsa taşınmasına izin ver; yoksa hiç görünmezdi.
+            guard newValue != modalWindow, !(hasOpenModal && isWindowVisible(modalWindow)) else { return }
+            modalWindow = newValue
+        }
+    }
+    @Published var openDesktopRequest = 0
     @Published var sheet: ActiveSheet? {
         // Kurulum sürerken başka bir pencere (Ayarlar, Günlük) açılırsa kurulum yarıda kalır; kurulum penceresini koru.
         didSet {
-            if case .install? = oldValue, let new = sheet, new.id != oldValue?.id { sheet = oldValue }
+            guard let old = oldValue, let new = sheet, new.id != old.id else { return }
+            switch (old, new) {
+            case (.install, _): sheet = old
+            // Kaydedilmemiş ayarlar, öbür pencereden açılan bir sayfayla kaybolmasın.
+            case (.settings, .settings), (.settings, .log), (.settings, .store): sheet = old
+            default: return
+            }
+            focusWindow(activeWindow)
         }
     }
     @Published var alert: AlertItem? {
-        // Ana pencere kapalıyken (ör. program Dock'tan açıldıysa) uyarı görünsün diye pencereyi aç.
-        didSet { if alert != nil && !isMainWindowVisible { showMainWindow() } }
+        // Tüm pencereler kapalıyken (ör. program Dock'tan açıldıysa) uyarı görünsün diye ana pencereyi aç.
+        didSet {
+            if alert != nil && !isAnyAppWindowVisible {
+                activeWindow = .main
+                showMainWindow()
+            }
+        }
     }
     @Published var installerChoice: URL?
     @Published var removalCandidate: WinProgram?
 
     var processes: [UUID: Process] = [:]
     var stopRequested: Set<UUID> = []
+    var wineDesktopProcesses: [UUID: Process] = [:]
+    var wineDesktopStopRequested: Set<UUID> = []
     /// Kendini güncelledikten sonra yeniden başlarken çöken programlar (ör. Steam) için yapılan otomatik yeniden başlatmalar.
     var updateRestarts: Set<UUID> = []
     /// Mağazadan süren indirmeler (mağaza programı kimliği → durum).
@@ -99,8 +134,8 @@ final class AppModel: ObservableObject {
         reloadIcons()
         refreshDockState()
         // @Published değişmeden önce yayın yapar; bu yüzden yeni değer doğrudan iletilir.
-        $runStates
-            .map(\.count)
+        Publishers.CombineLatest($runStates.map(\.count), $activeWineDesktops.map(\.count))
+            .map(+)
             .removeDuplicates()
             .sink { [weak self] count in self?.updateDockBadge(runningCount: count) }
             .store(in: &cancellables)
@@ -114,6 +149,8 @@ final class AppModel: ObservableObject {
         var environments: [WinEnvironment]
         /// Program çubuğu sırası. Eski kayıt dosyalarında yoktur.
         var bar: [UUID]?
+        /// Bağımsız Wine Sanal Masaüstü penceresi için oluşturulan Windows alanı. Eski kayıt dosyalarında yoktur.
+        var desktopEnvironmentID: UUID?
     }
 
     private func load() {
@@ -136,13 +173,17 @@ final class AppModel: ObservableObject {
         environments = Dictionary(uniqueKeysWithValues: file.environments.map { ($0.id, $0) })
         let known = Set(programs.map(\.id))
         barPrograms = (file.bar ?? []).filter(known.contains)
+        if let deskID = file.desktopEnvironmentID, environments[deskID] != nil {
+            desktopEnvironmentID = deskID
+        }
     }
 
     func save() {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let file = LibraryFile(programs: programs, environments: Array(environments.values), bar: barPrograms)
+        let file = LibraryFile(programs: programs, environments: Array(environments.values),
+                               bar: barPrograms, desktopEnvironmentID: desktopEnvironmentID)
         if let data = try? encoder.encode(file) {
             try? data.write(to: AppPaths.libraryFile, options: .atomic)
         }
@@ -344,6 +385,14 @@ final class AppModel: ObservableObject {
             if isRunning(programID) {
                 await stopAndWait(programID)
             }
+            // Alan silinecekse önce o alandaki sanal masaüstünü kapat; kapanmadan dosyalarını silme.
+            let sharedEnvironment = desktopEnvironmentID == program.environmentID
+                || programs.contains { $0.id != programID && $0.environmentID == program.environmentID }
+            if !sharedEnvironment, await !stopAndWaitWineDesktop(program.environmentID) {
+                alert = AlertItem(title: "“\(program.name)” kaldırılamadı",
+                                  message: "Programın Wine Sanal Masaüstü kapatılamadı. Masaüstünü kapatıp yeniden deneyin.")
+                return
+            }
             removeFromDock(programID)
             programs.removeAll { $0.id == programID }
             barPrograms.removeAll { $0 == programID }
@@ -353,6 +402,7 @@ final class AppModel: ObservableObject {
             try? FileManager.default.removeItem(at: program.logURL)
 
             let stillUsed = programs.contains { $0.environmentID == program.environmentID }
+                || desktopEnvironmentID == program.environmentID
             if !stillUsed, let env = environments.removeValue(forKey: program.environmentID) {
                 save()
                 await EnvironmentService.delete(env)

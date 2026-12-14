@@ -5,6 +5,7 @@ import AppKit
 struct ModelPCWinApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel.shared
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
         Window("ModelPC Win", id: "main") {
@@ -13,6 +14,13 @@ struct ModelPCWinApp: App {
                 .frame(minWidth: 760, minHeight: 560)
         }
         .defaultSize(width: 900, height: 620)
+
+        Window("ModelPC Win Masaüstü", id: "desktop") {
+            DesktopWindowView()
+                .environmentObject(model)
+                .frame(minWidth: 840, minHeight: 560)
+        }
+        .defaultSize(width: 1080, height: 680)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Program Ekle…") { model.presentAddPanel() }
@@ -24,11 +32,22 @@ struct ModelPCWinApp: App {
                 Button("Mağaza…") { model.presentStore() }
                     .keyboardShortcut("m", modifiers: [.command, .shift])
                     .disabled(!model.setupComplete)
+                Divider()
+                Button("Masaüstü Ekranını Aç") { openWindow(id: "desktop") }
+                    .keyboardShortcut("d", modifiers: [.command, .option])
+                    .disabled(!model.setupComplete)
             }
             CommandMenu("Program") {
                 Button("Çalıştır") { if let id = model.selection { model.run(id) } }
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(model.selectedProgram == nil || model.selection.map(model.isRunning) == true)
+                Button("Wine Sanal Masaüstünde Çalıştır") {
+                    if let id = model.selection {
+                        let raw = UserDefaults.standard.string(forKey: AppPreferences.Key.desktopResolution) ?? ""
+                        model.runInVirtualDesktop(id, resolution: DesktopResolution(rawValue: raw) ?? .wxga800)
+                    }
+                }
+                .disabled(model.selectedProgram == nil || model.selection.map(model.isRunning) == true)
                 Button("Durdur") { if let id = model.selection { model.stop(id) } }
                     .keyboardShortcut(".", modifiers: .command)
                     .disabled(model.selection.map(model.isRunning) != true)
@@ -105,7 +124,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let model = AppModel.shared
         let running = model.programs.filter { model.isRunning($0.id) }
-        guard !running.isEmpty else { return .terminateNow }
+        let runningDesktops = model.activeWineDesktops.keys.map { "Wine Masaüstü (\(model.wineDesktopLabel(for: $0)))" }
+        let allNames = running.map(\.name) + runningDesktops
+        guard !allNames.isEmpty else { return .terminateNow }
         guard AppPreferences.confirmStopOnQuit else {
             Task { @MainActor in
                 await model.stopAll()
@@ -116,7 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let alert = NSAlert()
         alert.messageText = "Çalışan Windows programları var"
-        alert.informativeText = "Çıkarsanız şu programlar kapatılacak: \(running.map(\.name).joined(separator: ", ")). Kaydedilmemiş verileriniz kaybolabilir."
+        alert.informativeText = "Çıkarsanız şu oturumlar kapatılacak: \(allNames.joined(separator: ", ")). Kaydedilmemiş verileriniz kaybolabilir."
         alert.addButton(withTitle: "Programları Kapat ve Çık")
         alert.addButton(withTitle: "Vazgeç")
         alert.alertStyle = .warning

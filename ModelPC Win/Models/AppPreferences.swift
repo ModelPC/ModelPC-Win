@@ -11,6 +11,8 @@ enum AppPreferences {
         static let showDockBadge = "showDockBadge"
         static let showProgramBar = "showProgramBar"
         static let librarySort = "librarySort"
+        static let desktopWallpaper = "desktopWallpaper"
+        static let desktopResolution = "desktopResolution"
     }
 
     static func registerDefaults() {
@@ -23,6 +25,8 @@ enum AppPreferences {
             Key.showDockBadge: true,
             Key.showProgramBar: true,
             Key.librarySort: LibrarySort.added.rawValue,
+            Key.desktopWallpaper: DesktopWallpaper.windowsBlue.rawValue,
+            Key.desktopResolution: DesktopResolution.wxga800.rawValue,
         ])
     }
 
@@ -72,5 +76,61 @@ enum LibrarySort: String, CaseIterable, Identifiable {
             default: return a.name.localizedStandardCompare(b.name) == .orderedAscending
             }
         }
+    }
+}
+
+/// Masaüstü penceresinin arka plan teması.
+enum DesktopWallpaper: String, CaseIterable, Identifiable {
+    case windowsBlue
+    case midnight
+    case emerald
+    case graphite
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .windowsBlue: return "Windows Mavisi"
+        case .midnight: return "Gece Laciverti"
+        case .emerald: return "Zümrüt Yeşili"
+        case .graphite: return "Grafit Koyu"
+        }
+    }
+}
+
+/// Wine Sanal Masaüstü (explorer.exe /desktop) çözünürlük seçenekleri.
+enum DesktopResolution: String, CaseIterable, Identifiable {
+    case xga768 = "1024x768"
+    case hd720 = "1280x720"
+    case wxga800 = "1280x800"
+    case hd900 = "1600x900"
+    case fhd1080 = "1920x1080"
+
+    var id: String { rawValue }
+
+    var dimensions: (width: Int, height: Int) {
+        switch self {
+        case .xga768: return (1024, 768)
+        case .hd720: return (1280, 720)
+        case .wxga800: return (1280, 800)
+        case .hd900: return (1600, 900)
+        case .fhd1080: return (1920, 1080)
+        }
+    }
+
+    var title: String {
+        let d = dimensions
+        switch self {
+        case .xga768: return "\(d.width) × \(d.height) (4:3)"
+        case .hd720: return "\(d.width) × \(d.height) (HD)"
+        case .wxga800: return "\(d.width) × \(d.height) (16:10)"
+        case .hd900: return "\(d.width) × \(d.height)"
+        case .fhd1080: return "\(d.width) × \(d.height) (Full HD)"
+        }
+    }
+
+    var shortTitle: String {
+        let d = dimensions
+        return "\(d.width)×\(d.height)"
     }
 }

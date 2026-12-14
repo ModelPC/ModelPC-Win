@@ -9,6 +9,7 @@ veya başka bir araca hiç dokunmaz.
 - Arayüzün tamamı Türkçedir; açık ve koyu temayı destekler.
 - **Mağaza:** 7-Zip, Notepad++, VLC, VS Code gibi ücretsiz programları resmi kaynaklarından indirip kurar; Steam oyunlarını Steam'de açar.
 - **Steam desteği:** siyah pencere sorununu giderir; harici diskleri ve bağlı NAS paylaşımlarını Steam'e gösterir.
+- **Masaüstü penceresi:** programları Başlat menüsü ve görev çubuğu olan ayrı bir pencereden açar; Wine Sanal Masaüstü'nü başlatır (⌥⌘D).
 
 ## İndirme ve kurulum
 

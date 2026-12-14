@@ -51,7 +51,8 @@ extension AppModel {
     // MARK: - Çalıştırma
 
     /// - Parameter extraArguments: Bu çalıştırmaya özel ek argümanlar (ör. Steam'e `steam://install/730`).
-    func run(_ programID: UUID, extraArguments: [String] = []) {
+    /// - Parameter virtualDesktop: Verilirse programın görüntü ayarından bağımsız olarak Wine Sanal Masaüstü penceresinde başlatır.
+    func run(_ programID: UUID, extraArguments: [String] = [], virtualDesktop: DesktopResolution? = nil) {
         guard let program = program(programID), runStates[programID] == nil else { return }
         guard program.executableExists else {
             alert = AlertItem(title: "“\(program.name)” bulunamadı",
@@ -63,10 +64,10 @@ extension AppModel {
             return
         }
         runStates[programID] = .preparing
-        Task { await self.performRun(programID, extraArguments: extraArguments) }
+        Task { await self.performRun(programID, extraArguments: extraArguments, virtualDesktop: virtualDesktop) }
     }
 
-    private func performRun(_ programID: UUID, extraArguments: [String] = []) async {
+    private func performRun(_ programID: UUID, extraArguments: [String] = [], virtualDesktop: DesktopResolution? = nil) async {
         guard let initial = program(programID) else { runStates[programID] = nil; return }
         let logURL = initial.logURL
         do {
@@ -84,7 +85,7 @@ extension AppModel {
                 save()
             }
 
-            var plan = try launchPlan(for: program, in: env)
+            var plan = try launchPlan(for: program, in: env, virtualDesktop: virtualDesktop)
             if !extraArguments.isEmpty { plan = plan.appending(extraArguments) }
 
             // Hazırlık sürerken "Durdur"a basıldıysa programı hiç başlatma.
@@ -138,7 +139,8 @@ extension AppModel {
 
             let status = await waiter.wait()
             // Program kendinden başka süreçler başlattıysa (başlatıcılar, kurulumlar) onları da bekle.
-            await plan.engine.waitUntilIdle(env)
+            // Aynı alanda Wine Sanal Masaüstü açıksa alan hiç boşalmaz; program o zaman kendi süreciyle birlikte biter.
+            if activeWineDesktops[env.id] == nil { await plan.engine.waitUntilIdle(env) }
             gameMonitor?.cancel()
             try? logHandle.close()
 
@@ -180,7 +182,7 @@ extension AppModel {
         }
     }
 
-    func launchPlan(for program: WinProgram, in env: WinEnvironment) throws -> LaunchPlan {
+    func launchPlan(for program: WinProgram, in env: WinEnvironment, virtualDesktop: DesktopResolution? = nil) throws -> LaunchPlan {
         var engine = WineEngine.standard
         var overrides: [String] = []
         var extra: [String: String] = [:]
@@ -219,6 +221,9 @@ extension AppModel {
         var arguments: [String]
         if program.isMSI {
             arguments = ["msiexec", "/i", windowsPath]
+        } else if let virtualDesktop {
+            let d = virtualDesktop.dimensions
+            arguments = ["explorer", "/desktop=ModelPCWin,\(d.width)x\(d.height)", windowsPath]
         } else if program.settings.displayMode == .fixedWindow {
             let width = min(max(program.settings.fixedWindowWidth, 640), 7680)
             let height = min(max(program.settings.fixedWindowHeight, 480), 4320)
@@ -257,11 +262,17 @@ extension AppModel {
         for other in programs where other.environmentID == program.environmentID && SteamSupport.isSteam(other.executableURL) {
             await closeSteam(other, env: env)
         }
+        // Alandaki her şey kapanacağı için açık sanal masaüstü de kapanır; bunu hata sayma.
+        if activeWineDesktops[env.id] != nil {
+            wineDesktopStopRequested.insert(env.id)
+            activeWineDesktops[env.id] = .stopping
+        }
         await WineEngine.standard.killAll(env)
         if D3DMetalInstaller.isInstalled { await WineEngine.d3dMetal.killAll(env) }
         for other in programs where other.environmentID == program.environmentID {
             processes[other.id]?.terminate()
         }
+        wineDesktopProcesses[env.id]?.terminate()
     }
 
     /// Steam'den düzgünce kapanmasını ister ve en çok 20 saniye bekler. Steam zorla kapatılırsa o sırada yazdığı
@@ -280,6 +291,7 @@ extension AppModel {
         for program in programs where runStates[program.id] != nil && closed.insert(program.environmentID).inserted {
             await stopAndWait(program.id)
         }
+        await stopAllWineDesktops()
     }
 
     /// Program kapanmadan hemen önce kendi güncellemesini kurup yeniden başlamaya çalıştı mı?

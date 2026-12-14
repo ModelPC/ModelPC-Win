@@ -197,6 +197,10 @@ extension AppModel {
             self?.showMainWindow()
             self?.presentStore()
         })
+        menu.addItem(MenuAction.item("Masaüstü Ekranını Aç") { [weak self] in
+            NSApp.activate(ignoringOtherApps: true)
+            self?.requestOpenDesktopWindow()
+        })
         return menu
     }
 }

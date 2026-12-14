@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Group {
@@ -12,6 +13,10 @@ struct RootView: View {
             }
         }
         .navigationTitle("ModelPC Win")
+        .onChange(of: model.openDesktopRequest) { _ in
+            guard model.setupComplete else { return }
+            openWindow(id: "desktop")
+        }
     }
 }
 
@@ -54,6 +59,7 @@ struct LibraryView: View {
             RunningBar()
         }
         .dropDestination(for: URL.self) { urls, _ in
+            model.activeWindow = .main
             let files = urls.filter(\.isFileURL)
             model.handleIncoming(urls: files)
             return !files.isEmpty
@@ -61,52 +67,7 @@ struct LibraryView: View {
         .toolbar { LibraryToolbar(sort: $sort) }
         .searchable(text: $searchText, placement: .toolbar, prompt: "Programlarda ara")
         .onExitCommand { model.selection = nil }
-        .sheet(item: $model.sheet) { sheet in
-            Group {
-                switch sheet {
-                case .settings(let id):
-                    if let program = model.program(id) {
-                        ProgramSettingsView(program: program)
-                    }
-                case .log(let id):
-                    LogView(programID: id)
-                case .install(let session):
-                    InstallFlowView(session: session)
-                case .store:
-                    StoreView()
-                }
-            }
-            .environmentObject(model)
-        }
-        .alert(item: $model.alert) { item in
-            if item.offersLog, let id = item.programID {
-                return Alert(title: Text(item.title), message: Text(item.message),
-                             primaryButton: .default(Text("Günlüğü Göster")) { model.sheet = .log(id) },
-                             secondaryButton: .cancel(Text("Tamam")))
-            }
-            return Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("Tamam")))
-        }
-        .confirmationDialog(
-            "Bu bir kurulum dosyasına benziyor",
-            isPresented: Binding(get: { model.installerChoice != nil }, set: { if !$0 { model.installerChoice = nil } }),
-            presenting: model.installerChoice
-        ) { url in
-            Button("Kur ve kurulan programı ekle") { model.startInstall(url) }
-            Button("Doğrudan listeye ekle") { model.addProgram(url) }
-            Button("Vazgeç", role: .cancel) {}
-        } message: { url in
-            Text("“\(url.lastPathComponent)” bir kurulum programı olabilir. Kurulursa, kurulum bittiğinde kurulan program otomatik olarak bulunup listeye eklenir.")
-        }
-        .confirmationDialog(
-            "Program kaldırılsın mı?",
-            isPresented: Binding(get: { model.removalCandidate != nil }, set: { if !$0 { model.removalCandidate = nil } }),
-            presenting: model.removalCandidate
-        ) { program in
-            Button("Kaldır ve Verilerini Sil", role: .destructive) { model.remove(program.id) }
-            Button("Vazgeç", role: .cancel) {}
-        } message: { program in
-            Text(removalMessage(for: program))
-        }
+        .modifier(AppModalPresenter(window: .main))
     }
 
     private var programGrid: some View {
@@ -154,18 +115,11 @@ struct LibraryView: View {
         lines.append(program.executablePath)
         return lines.joined(separator: "\n")
     }
-
-    private func removalMessage(for program: WinProgram) -> String {
-        let others = model.programsSharingEnvironment(with: program)
-        if others.isEmpty {
-            return "“\(program.name)” listeden kaldırılacak ve programın Windows alanı (kurulu dosyalar, ayarlar, kayıtlar) tamamen silinecek. Mac'teki orijinal .exe dosyanız silinmez."
-        }
-        return "“\(program.name)” listeden kaldırılacak. Aynı kurulumdan gelen \(others.map(\.name).joined(separator: ", ")) bu alanı kullanmaya devam ettiği için Windows alanı, onlar da kaldırıldığında silinecek."
-    }
 }
 
 private struct LibraryToolbar: ToolbarContent {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.openWindow) private var openWindow
     @Binding var sort: LibrarySort
 
     var body: some ToolbarContent {
@@ -199,6 +153,8 @@ private struct LibraryToolbar: ToolbarContent {
                 }
                 .help("Programları sırala: \(sort.title)")
             }
+            Button { openWindow(id: "desktop") } label: { Label("Masaüstü", systemImage: "desktopcomputer") }
+                .help("Masaüstü ekranını ayrı pencerede aç")
             Button { model.presentStore() } label: { Label("Mağaza", systemImage: "bag") }
                 .help("Ücretsiz Windows programlarını indirip kur")
             Button { model.presentInstallPanel() } label: { Label("Program Kur", systemImage: "shippingbox") }
@@ -235,6 +191,11 @@ struct ProgramContextMenu: View {
             Button("Durdur") { model.stop(program.id) }
         } else {
             Button("Çalıştır") { model.run(program.id) }
+            Button("Wine Sanal Masaüstünde Çalıştır") {
+                let raw = UserDefaults.standard.string(forKey: AppPreferences.Key.desktopResolution) ?? ""
+                let resolution = DesktopResolution(rawValue: raw) ?? .wxga800
+                model.runInVirtualDesktop(program.id, resolution: resolution)
+            }
         }
         Divider()
         Button("Ayarlar…") { model.sheet = .settings(program.id) }
@@ -317,12 +278,17 @@ struct RunningBar: View {
     @EnvironmentObject private var model: AppModel
 
     private var active: [WinProgram] { model.programs.filter { model.runStates[$0.id] != nil } }
+    private var activeDesktops: [UUID] {
+        model.activeWineDesktops.keys.sorted { $0.uuidString < $1.uuidString }
+    }
     private var preparing: Int {
-        model.preparingEnvironments.filter { id in !active.contains { $0.environmentID == id } }.count
+        model.preparingEnvironments.filter { id in
+            !active.contains { $0.environmentID == id } && model.activeWineDesktops[id] == nil
+        }.count
     }
 
     var body: some View {
-        if !active.isEmpty || preparing > 0 {
+        if !active.isEmpty || !activeDesktops.isEmpty || preparing > 0 {
             VStack(spacing: 0) {
                 Divider()
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -344,6 +310,19 @@ struct RunningBar: View {
                                 Button("Durdur") { model.stop(program.id) }
                                     .controlSize(.small)
                                     .disabled(model.runStates[program.id] == .stopping)
+                            }
+                        }
+                        ForEach(activeDesktops, id: \.self) { envID in
+                            HStack(spacing: 8) {
+                                stateIndicator(model.activeWineDesktops[envID])
+                                Image(systemName: "desktopcomputer")
+                                    .foregroundStyle(Color.accentColor)
+                                Text("Wine Masaüstü (\(model.wineDesktopLabel(for: envID)))").lineLimit(1)
+                                Text(stateText(model.activeWineDesktops[envID]))
+                                    .foregroundStyle(.secondary)
+                                Button("Durdur") { model.stopWineDesktop(envID) }
+                                    .controlSize(.small)
+                                    .disabled(model.activeWineDesktops[envID] == .stopping)
                             }
                         }
                         if preparing > 0 {
