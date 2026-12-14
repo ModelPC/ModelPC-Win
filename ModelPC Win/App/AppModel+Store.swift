@@ -140,15 +140,48 @@ extension AppModel {
         if case .store? = sheet { sheet = nil }
         selection = steam.id
         if isRunning(steam.id) {
-            // Steam açıksa adresi çalışan Steam'e ilet (yeni bir steam.exe adresi açık olana aktarıp kapanır).
             guard let env = environment(for: steam) else { return }
-            let exe = steam.executableURL
-            Task {
-                _ = try? await WineEngine.standard.run([exe.path, "-noverifyfiles", url], in: env,
-                                                       currentDirectory: exe.deletingLastPathComponent())
-            }
+            Task { await self.sendToRunningSteam(url, steam: steam, env: env) }
         } else {
             run(steam.id, extraArguments: [url])
+        }
+    }
+
+    /// Adresi açık olan Steam'e iletir (yeni bir steam.exe, adresi çalışan Steam'e aktarıp kapanır).
+    func sendToRunningSteam(_ url: String, steam: WinProgram, env: WinEnvironment) async {
+        let exe = steam.executableURL
+        let engine: WineEngine = steam.settings.graphics == .d3dMetal && D3DMetalInstaller.isInstalled ? .d3dMetal : .standard
+        _ = try? await engine.run([AppPaths.windowsPath(for: exe, environment: env), "-noverifyfiles", url], in: env,
+                                  dllOverrides: [SteamSupport.disabledLibraries],
+                                  currentDirectory: exe.deletingLastPathComponent())
+    }
+
+    /// Steam açıkken oyunları izler; açılır açılmaz çöken oyunu yeniden başlatır.
+    func monitorSteamGames(_ steam: WinProgram, env: WinEnvironment) -> Task<Void, Never> {
+        let log = SteamGameMonitor.logURL(steamExecutable: steam.executableURL)
+        return Task { [weak self] in
+            var monitor = SteamGameMonitor()
+            var offset = SteamGameMonitor.size(of: log)
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard !Task.isCancelled, let self, self.runStates[steam.id] == .running else { continue }
+                let new = SteamGameMonitor.newLines(in: log, from: offset)
+                offset = new.offset
+                for event in monitor.process(new.text) {
+                    switch event {
+                    case .retry(let appID, _):
+                        // Steam'in oyunun kapandığını kaydetmesi için kısa bir süre tanı.
+                        try? await Task.sleep(nanoseconds: 5_000_000_000)
+                        guard !Task.isCancelled, self.runStates[steam.id] == .running else { return }
+                        await self.sendToRunningSteam("steam://rungameid/\(appID)", steam: steam, env: env)
+                    case .gaveUp(let appID):
+                        let name = SteamGameMonitor.gameName(appID: appID, steamExecutable: steam.executableURL, environment: env) ?? "Oyun"
+                        self.alert = AlertItem(title: "“\(name)” açılamadı",
+                                               message: "Oyun art arda \(SteamGameMonitor.maxRetries + 1) kez açılırken çöktü. Bu oyun Wine ile çalışmıyor olabilir. Biraz sonra yeniden deneyebilir ya da Steam'in ayarlarından Grafik seçeneğini değiştirebilirsiniz.",
+                                               programID: steam.id, offersLog: true)
+                    }
+                }
+            }
         }
     }
 

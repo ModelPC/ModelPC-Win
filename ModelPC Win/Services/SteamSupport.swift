@@ -12,6 +12,10 @@ enum SteamSupport {
     /// yoksa Steam sarmalayıcıyı "bozuk dosya" sayıp orijinaliyle değiştirir.
     static let launchArguments = ["-noverifyfiles", "-norepairfiles", "-cef-disable-gpu", "-cef-disable-gpu-compositing"]
 
+    /// Steam'in oyunların içine yerleştirdiği oyun içi arayüz (Shift+Tab). Rosetta altında 32 bit oyunları
+    /// daha pencere açılmadan sonsuz bir hata döngüsüne sokuyor; kapatılınca oyunlar açılıyor.
+    static let disabledLibraries = "gameoverlayrenderer,gameoverlayrenderer64=d"
+
     static func isSteam(_ executable: URL) -> Bool {
         executable.lastPathComponent.lowercased() == "steam.exe"
     }

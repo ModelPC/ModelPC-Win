@@ -161,9 +161,10 @@ struct ProgramSettingsView: View {
                 }
             }
             Section {
-                Toggle("Retina (yüksek çözünürlük) modu", isOn: $settings.retinaMode)
+                Toggle("Retina (yüksek çözünürlük) modu", isOn: isSteam ? .constant(false) : $settings.retinaMode)
+                    .disabled(isSteam)
             } footer: {
-                Text("Açıkken program Mac ekranının tam çözünürlüğünde, keskin çizilir; yazılar büyütülür. Bazı eski programlar bu modda küçük veya bozuk görünebilir; öyleyse kapatın.")
+                Text(isSteam ? "Steam'de kapalı tutulur: açıkken tam ekran oyunların görüntüsü ekrandan taşar." : "Açıkken program Mac ekranının tam çözünürlüğünde, keskin çizilir; yazılar büyütülür. Bazı eski programlar bu modda küçük veya bozuk görünebilir; öyleyse kapatın.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Grafik") {

@@ -342,8 +342,7 @@ final class AppModel: ObservableObject {
         guard let program = program(programID) else { return }
         Task {
             if isRunning(programID) {
-                stop(programID)
-                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                await stopAndWait(programID)
             }
             removeFromDock(programID)
             programs.removeAll { $0.id == programID }

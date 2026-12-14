@@ -56,6 +56,7 @@ ModelPC Win/
 │   │   ├── LogAnalyzer.swift         Wine çıktısındaki yaygın hatalar → Türkçe açıklama
 │   │   ├── StoreCatalog.swift        Mağaza listesi ve en yeni sürümü bulan çözümleyici
 │   │   ├── SteamSupport.swift        Steam arayüzünün çizilmesi için sarmalayıcı ve seçenekler
+│   │   ├── SteamGameMonitor.swift    Açılırken çöken Steam oyunlarını bulup yeniden başlatma
 │   │   ├── ChromiumSupport.swift     Electron/Chromium programlarını algılama ve seçenekleri
 │   │   ├── StorageLocation.swift     Windows alanlarının konumu, disk denetimi ve güvenli taşıma
 │   │   ├── DiskAccess.swift          Harici diskleri ve NAS paylaşımlarını programlara açma
@@ -145,6 +146,9 @@ Ek bileşenlerin kaynakları:
   sürükleyin (veya sağ tık ▸ **Çubuğa Sabitle**); çubukta sürükleyerek sıralayın, sağ tık ▸ **Çubuktan Kaldır** ile çıkarın.
   Tek tık programı çalıştırır; çalışan programların altında nokta görünür, açılırken simge zıplar. Sabitlenmemiş ama çalışan
   programlar ayraçtan sonra geçici olarak görünür. Ayarlar ▸ Genel ▸ Dock'tan gizlenebilir.
+
+- **Steam oyunları:** Steam'in oyun içi arayüzü (Shift+Tab) 32 bit oyunların açılmasını engellediği için kapalıdır; Retina da Steam'de
+  kapalı tutulur. 32 bit oyunlar açılışta rastgele çökebilir; uygulama böyle bir oyunu en fazla üç kez kendiliğinden yeniden başlatır.
 
 ---
 

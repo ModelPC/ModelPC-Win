@@ -77,9 +77,10 @@ extension AppModel {
             }
 
             // Windows sürümü / Retina / görüntü modu değiştiyse kayıt defterine uygula.
-            if env.appliedSignature != program.settings.environmentSignature {
-                try await EnvironmentService.apply(program.settings, to: env)
-                environments[env.id]?.appliedSignature = program.settings.environmentSignature
+            let settings = program.effectiveSettings
+            if env.appliedSignature != settings.environmentSignature {
+                try await EnvironmentService.apply(settings, to: env)
+                environments[env.id]?.appliedSignature = settings.environmentSignature
                 save()
             }
 
@@ -97,7 +98,7 @@ extension AppModel {
             ModelPC Win — \(program.name)
             Tarih: \(Date().formatted(date: .abbreviated, time: .standard))
             Dosya: \(program.executablePath)
-            Windows sürümü: \(program.settings.windowsVersion.title), Görüntü: \(program.settings.displayMode.title), Retina: \(program.settings.retinaMode ? "açık" : "kapalı"), Grafik: \(program.settings.graphics.title)
+            Windows sürümü: \(program.settings.windowsVersion.title), Görüntü: \(program.settings.displayMode.title), Retina: \(settings.retinaMode ? "açık" : "kapalı"), Grafik: \(program.settings.graphics.title)
             Komut: wine \(plan.arguments.joined(separator: " "))
             ----------------------------------------------------------------
 
@@ -125,10 +126,12 @@ extension AppModel {
             processes[programID] = process
             if runStates[programID] == .preparing { runStates[programID] = .running }
             let startedAt = Date()
+            let gameMonitor = SteamSupport.isSteam(program.executableURL) ? monitorSteamGames(program, env: env) : nil
 
             let status = await waiter.wait()
             // Program kendinden başka süreçler başlattıysa (başlatıcılar, kurulumlar) onları da bekle.
             await plan.engine.waitUntilIdle(env)
+            gameMonitor?.cancel()
             try? logHandle.close()
 
             processes[programID] = nil
@@ -198,6 +201,7 @@ extension AppModel {
         }
 
         let executable = program.executableURL
+        if SteamSupport.isSteam(executable) { overrides.append(SteamSupport.disabledLibraries) }
         // Programa yalnızca kendi klasörünü aç; Mac'in geri kalanı Windows tarafında görünmez.
         DriveMap.removeBroadDrives(in: env)
         // Harici diskler ve ağ paylaşımları: Steam'de hepsi, diğer programlarda ayarlardan açılanlar.
@@ -232,27 +236,41 @@ extension AppModel {
 
     /// Programı (ve aynı Windows alanındaki diğer süreçleri) durdurur.
     func stop(_ programID: UUID) {
+        Task { await stopAndWait(programID) }
+    }
+
+    /// Programı durdurur ve alanındaki bütün süreçler kapanana kadar bekler.
+    func stopAndWait(_ programID: UUID) async {
         guard let program = program(programID), let env = environment(for: program) else { return }
         for other in programs where other.environmentID == program.environmentID && runStates[other.id] != nil {
             stopRequested.insert(other.id)
             runStates[other.id] = .stopping
         }
-        Task {
-            await WineEngine.standard.killAll(env)
-            if D3DMetalInstaller.isInstalled { await WineEngine.d3dMetal.killAll(env) }
-            for other in programs where other.environmentID == program.environmentID {
-                processes[other.id]?.terminate()
-            }
+        for other in programs where other.environmentID == program.environmentID && SteamSupport.isSteam(other.executableURL) {
+            await closeSteam(other, env: env)
+        }
+        await WineEngine.standard.killAll(env)
+        if D3DMetalInstaller.isInstalled { await WineEngine.d3dMetal.killAll(env) }
+        for other in programs where other.environmentID == program.environmentID {
+            processes[other.id]?.terminate()
+        }
+    }
+
+    /// Steam'den düzgünce kapanmasını ister ve en çok 20 saniye bekler. Steam zorla kapatılırsa o sırada yazdığı
+    /// oyun kaydı (appmanifest) kaybolabilir; dosyaları diskte dursa bile oyun "kurulu değil" görünür.
+    private func closeSteam(_ steam: WinProgram, env: WinEnvironment) async {
+        guard let process = processes[steam.id], process.isRunning else { return }
+        Task { await self.sendToRunningSteam("-shutdown", steam: steam, env: env) }
+        let deadline = Date().addingTimeInterval(20)
+        while process.isRunning, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 500_000_000)
         }
     }
 
     func stopAll() async {
-        let running = programs.filter { runStates[$0.id] != nil }
-        for program in running { stop(program.id) }
-        for program in running {
-            guard let env = environment(for: program) else { continue }
-            await WineEngine.standard.killAll(env)
-            if D3DMetalInstaller.isInstalled { await WineEngine.d3dMetal.killAll(env) }
+        var closed: Set<UUID> = []
+        for program in programs where runStates[program.id] != nil && closed.insert(program.environmentID).inserted {
+            await stopAndWait(program.id)
         }
     }
 

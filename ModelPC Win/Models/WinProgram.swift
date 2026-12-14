@@ -176,6 +176,14 @@ struct WinProgram: Identifiable, Codable, Hashable {
 
     var isMSI: Bool { executableURL.pathExtension.lowercased() == "msi" }
 
+    /// Alana uygulanacak ayarlar. Steam'de Retina her zaman kapalıdır: ayar tüm alana uygulanır ve tam ekran
+    /// oyunların görüntüsü iki kat büyüyüp ekrandan taşar.
+    var effectiveSettings: ProgramSettings {
+        var result = settings
+        if SteamSupport.isSteam(executableURL) { result.retinaMode = false }
+        return result
+    }
+
     var executableExists: Bool { FileManager.default.fileExists(atPath: executablePath) }
 
     var logURL: URL { AppPaths.logs.appendingPathComponent("\(id.uuidString).log") }

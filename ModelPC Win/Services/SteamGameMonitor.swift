@@ -1,0 +1,117 @@
+import Foundation
+
+/// Steam'in oyun süreci günlüğünü (logs/gameprocess_log.txt) izler ve açılırken çöken oyunları bulur.
+///
+/// 32 bit oyunlar, Wine'ın 64 bit üzerinde 32 bit kod çalıştıran katmanında (WoW64) Rosetta ile
+/// rastgele çökebiliyor: aynı oyun aynı ayarlarla bir denemede çöker, sonrakinde açılır. Bu yüzden
+/// açılıştan hemen sonra çöken oyun birkaç kez yeniden başlatılır.
+struct SteamGameMonitor {
+    enum Event: Equatable {
+        /// Oyunu yeniden başlat (kaçıncı deneme).
+        case retry(appID: Int, attempt: Int)
+        /// Deneme hakkı bitti; kullanıcıya bildir.
+        case gaveUp(appID: Int)
+    }
+
+    /// Bu süreden sonraki çökmeler açılış sorunu sayılmaz; oyun kendiliğinden yeniden başlatılmaz.
+    static let startupWindow: TimeInterval = 60
+    static let maxRetries = 3
+
+    /// Windows'un çökme kodları: erişim hatası, geçersiz komut, yığın taşması, geçersiz yığın çerçevesi…
+    /// Normal kapanış (0), oyunun kendi hata kodları ve "Durdur" (1) bu aralıkta değildir.
+    static func isCrash(_ exitCode: Int) -> Bool {
+        let code = UInt32(truncatingIfNeeded: exitCode)
+        // 0xC000013A: kullanıcı kapattı (Ctrl+C).
+        return code & 0xF000_0000 == 0xC000_0000 && code != 0xC000_013A
+    }
+
+    private var started: [Int: (appID: Int, at: Date)] = [:]
+    private var retries: [Int: Int] = [:]
+
+    /// Günlüğe eklenen satırları işler.
+    mutating func process(_ text: String) -> [Event] {
+        text.split(whereSeparator: \.isNewline).compactMap { handle(String($0)) }
+    }
+
+    private mutating func handle(_ line: String) -> Event? {
+        guard let date = Self.date(of: line) else { return nil }
+        if let m = Self.match(#"AppID (\d+) adding PID (\d+) as a tracked process"#, line), let app = Int(m[0]), let pid = Int(m[1]) {
+            started[pid] = (app, date)
+            return nil
+        }
+        guard let m = Self.match(#"AppID (\d+) no longer tracking PID (\d+), exit code (-?\d+)"#, line),
+              let app = Int(m[0]), let pid = Int(m[1]), let code = Int(m[2]),
+              let start = started.removeValue(forKey: pid), start.appID == app else { return nil }
+        guard Self.isCrash(code), date.timeIntervalSince(start.at) <= Self.startupWindow else {
+            retries[app] = nil
+            return nil
+        }
+        let attempt = (retries[app] ?? 0) + 1
+        if attempt > Self.maxRetries {
+            retries[app] = nil
+            return .gaveUp(appID: app)
+        }
+        retries[app] = attempt
+        return .retry(appID: app, attempt: attempt)
+    }
+
+    private static let formatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return f
+    }()
+
+    private static func date(of line: String) -> Date? {
+        guard line.hasPrefix("["), line.count > 21 else { return nil }
+        return formatter.date(from: String(line.dropFirst().prefix(19)))
+    }
+
+    private static func match(_ pattern: String, _ line: String) -> [String]? {
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let m = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) else { return nil }
+        return (1..<m.numberOfRanges).compactMap { Range(m.range(at: $0), in: line).map { String(line[$0]) } }
+    }
+
+    // MARK: - Dosya
+
+    static func logURL(steamExecutable: URL) -> URL {
+        steamExecutable.deletingLastPathComponent().appendingPathComponent("logs/gameprocess_log.txt")
+    }
+
+    static func size(of url: URL) -> UInt64 {
+        ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? UInt64) ?? 0
+    }
+
+    /// `offset`ten sonraki tam satırları okur ve yeni konumu döndürür. Dosya küçüldüyse (yenilendiyse) baştan okur.
+    static func newLines(in url: URL, from offset: UInt64) -> (text: String, offset: UInt64) {
+        let total = size(of: url)
+        let start = total < offset ? 0 : offset
+        guard total > start, let handle = try? FileHandle(forReadingFrom: url) else { return ("", start) }
+        defer { try? handle.close() }
+        try? handle.seek(toOffset: start)
+        let data = (try? handle.readToEnd()) ?? Data()
+        guard let end = data.lastIndex(of: UInt8(ascii: "\n")) else { return ("", start) }
+        let complete = data[...end]
+        return (String(decoding: complete, as: UTF8.self), start + UInt64(complete.count))
+    }
+
+    /// Oyunun adı (Steam kütüphanelerindeki appmanifest dosyasından).
+    static func gameName(appID: Int, steamExecutable: URL, environment: WinEnvironment) -> String? {
+        let steam = steamExecutable.deletingLastPathComponent()
+        var folders = [steam]
+        if let list = try? String(contentsOf: steam.appendingPathComponent("steamapps/libraryfolders.vdf"), encoding: .utf8),
+           let regex = try? NSRegularExpression(pattern: #""path"\s+"([^"]+)""#) {
+            folders += regex.matches(in: list, range: NSRange(list.startIndex..., in: list)).compactMap { m in
+                Range(m.range(at: 1), in: list).flatMap {
+                    AppPaths.macURL(forWindowsPath: list[$0].replacingOccurrences(of: "\\\\", with: "\\"), environment: environment)
+                }
+            }
+        }
+        for folder in folders {
+            let file = folder.appendingPathComponent("steamapps/appmanifest_\(appID).acf")
+            if let text = try? String(contentsOf: file, encoding: .utf8), let m = match(#""name"\s+"([^"]+)""#, text) { return m[0] }
+        }
+        return nil
+    }
+}
