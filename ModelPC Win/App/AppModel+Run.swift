@@ -106,6 +106,13 @@ extension AppModel {
             FileManager.default.createFile(atPath: logURL.path, contents: Data(header.utf8))
             let logHandle = try FileHandle.appending(to: logURL)
 
+            MoltenVKPatch.apply()
+            // Steam henüz kapalıyken oyunların başlatma seçeneklerini hazırla (ör. CS2 → -vulkan).
+            // D3DMetal seçiliyse oyunlar DirectX 11'i onun üzerinden kullanır.
+            if SteamSupport.isSteam(program.executableURL), program.settings.graphics != .d3dMetal {
+                SteamLaunchOptions.apply(steamExecutable: program.executableURL)
+            }
+
             let process = Process()
             process.executableURL = plan.engine.wine
             process.arguments = plan.arguments
