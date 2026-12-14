@@ -202,6 +202,9 @@ struct ProgramSettingsView: View {
         case .d3dMetal:
             if !SystemInfo.supportsD3DMetal { return "Bu Mac D3DMetal'i desteklemiyor (Apple Silicon ve macOS 14+ gerekir)." }
             return model.d3dMetalInstalled ? nil : "D3DMetal henüz eklenmedi. “Ek Bileşenler” sekmesinden ekleyin."
+        case .dxmt:
+            if !SystemInfo.supportsDXMT { return "Bu Mac DXMT'yi desteklemiyor (Apple Silicon ve macOS 15+ gerekir)." }
+            return model.dxmtInstalled ? nil : "DXMT henüz kurulmadı. “Ek Bileşenler” sekmesinden kurun."
         }
     }
 
@@ -287,6 +290,7 @@ struct ProgramSettingsView: View {
             }
 
             Section {
+                DXMTRow()
                 d3dMetalRow
             } header: {
                 Text("Tüm programlar için")

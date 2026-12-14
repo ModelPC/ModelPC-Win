@@ -17,6 +17,12 @@ enum SystemInfo {
     /// D3DMetal (Game Porting Toolkit) yalnızca Apple Silicon + macOS 14 ve sonrasında çalışır.
     static var supportsD3DMetal: Bool { isAppleSilicon && isMacOS14OrLater }
 
+    /// DXMT v0.81 dosyaları macOS 15 için derlenmiştir; Intel Mac'lerde denenmedi.
+    static var supportsDXMT: Bool {
+        isAppleSilicon && ProcessInfo.processInfo.isOperatingSystemAtLeast(
+            OperatingSystemVersion(majorVersion: 15, minorVersion: 0, patchVersion: 0))
+    }
+
     /// Uygulama verilerinin bulunduğu diskte kullanılabilir boş alan (bayt).
     static var freeDiskSpace: Int64 {
         let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

@@ -106,10 +106,15 @@ private struct GraphicsSettingsTab: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
+            Section {
+                DXMTRow()
+            }
+
             Section("Bu Mac") {
                 LabeledContent("İşlemci", value: SystemInfo.isAppleSilicon ? "Apple Silicon" : "Intel")
                 LabeledContent("macOS", value: ProcessInfo.processInfo.operatingSystemVersionString)
                 LabeledContent("D3DMetal desteği", value: SystemInfo.supportsD3DMetal ? "Var" : "Yok (Apple Silicon + macOS 14 gerekir)")
+                LabeledContent("DXMT desteği", value: SystemInfo.supportsDXMT ? "Var" : "Yok (Apple Silicon + macOS 15 gerekir)")
             }
         }
         .formStyle(.grouped)
@@ -197,7 +202,7 @@ private struct StorageSettingsTab: View {
             Button("Yeniden Kur", role: .destructive) { model.reinstallWine() }
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Yaklaşık \((WineDistribution.archive.size ?? 0).readableSize) yeniden indirilecek. D3DMetal eklediyseniz yeniden eklemeniz gerekir.")
+            Text("Yaklaşık \((WineDistribution.archive.size ?? 0).readableSize) yeniden indirilecek. D3DMetal veya DXMT eklediyseniz yeniden eklemeniz gerekir.")
         }
     }
 

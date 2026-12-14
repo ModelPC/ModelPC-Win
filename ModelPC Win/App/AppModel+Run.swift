@@ -109,10 +109,11 @@ extension AppModel {
 
             MoltenVKPatch.apply()
             Wow64Patch.apply()
-            // Steam henüz kapalıyken oyunların başlatma seçeneklerini hazırla (ör. CS2 → -vulkan).
-            // D3DMetal seçiliyse oyunlar DirectX 11'i onun üzerinden kullanır.
-            if SteamSupport.isSteam(program.executableURL), program.settings.graphics != .d3dMetal {
-                SteamLaunchOptions.apply(steamExecutable: program.executableURL)
+            // Steam henüz kapalıyken oyunların başlatma seçeneklerini hazırla (ör. CS2 → -vulkan, Cyberpunk → --launcher-skip).
+            // D3DMetal seçiliyse oyunlar DirectX 11/12'yi onun üzerinden kullanır (yalnızca -vulkan eklenmez).
+            if SteamSupport.isSteam(program.executableURL) {
+                SteamLaunchOptions.apply(steamExecutable: program.executableURL,
+                                         includeRenderer: program.settings.graphics != .d3dMetal)
             }
 
             let process = Process()
@@ -208,6 +209,17 @@ extension AppModel {
             engine = .d3dMetal
             overrides = ["dxgi,d3d9,d3d10core,d3d11,d3d12=b"]
             extra["ROSETTA_ADVERTISE_AVX"] = "1"
+        case .dxmt:
+            guard SystemInfo.supportsDXMT else {
+                throw AppError("DXMT yalnızca Apple Silicon Mac'lerde ve macOS 15 veya sonrasında çalışır. Grafik ayarını “Varsayılan” yapın.")
+            }
+            guard dxmtJob == nil, DXMTInstaller.isInstalled else {
+                throw AppError("DXMT henüz kurulmadı. Ayarlar > Ek bileşenler bölümünden DXMT'yi kurun ya da Grafik ayarını “Varsayılan” yapın.")
+            }
+            try DXMTInstaller.prepare(env)
+            engine = .dxmt
+            overrides = [DXMTInstaller.dllOverrides]
+            extra = DXMTInstaller.environment
         }
 
         let executable = program.executableURL

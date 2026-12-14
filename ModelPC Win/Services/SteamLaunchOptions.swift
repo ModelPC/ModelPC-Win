@@ -6,21 +6,26 @@ import Foundation
 /// OpenGL 4.1'inde kaldığı için bunu sağlayamaz ve oyun "Failed to create DirectX 11 render device" deyip kapanır.
 /// Oyunun kendi Vulkan çizicisi ise MoltenVK (Metal) üzerinde çalışır.
 enum SteamLaunchOptions {
-    /// Oyun kimliği → eklenecek seçenek.
-    static let required: [Int: String] = [730: "-vulkan"]
+    /// Grafik çizicisiyle ilgili zorunlu seçenekler (D3DMetal seçiliyken eklenmez).
+    static let rendererRequired: [Int: String] = [730: "-vulkan"]
+    /// Çiziciden bağımsız zorunlu başlatma seçenekleri (örn. Cyberpunk 2077'de çöken REDlauncher'ı atlama).
+    static let generalRequired: [Int: String] = [1091500: "--launcher-skip"]
+    /// Geriye dönük uyumluluk için tüm varsayılan kurallar.
+    static var required: [Int: String] { rendererRequired.merging(generalRequired) { _, new in new } }
     /// Kullanıcı çiziciyi kendisi seçtiyse dokunulmaz.
     private static let rendererOptions: Set<String> = ["-vulkan", "-dx11", "-dx12", "-dx9", "-gl"]
 
     /// Gereken seçenekleri her Steam hesabının ayar dosyasına ekler. Steam kapalıyken çağrılmalıdır:
     /// açıkken ayarları bellekte tutar ve kapanırken dosyanın üzerine yazar.
-    static func apply(steamExecutable: URL) {
+    static func apply(steamExecutable: URL, includeRenderer: Bool = true) {
         let fm = FileManager.default
         let userdata = steamExecutable.deletingLastPathComponent().appendingPathComponent("userdata", isDirectory: true)
+        let activeRules = includeRenderer ? required : generalRequired
         for account in (try? fm.contentsOfDirectory(at: userdata, includingPropertiesForKeys: nil)) ?? [] {
             let file = account.appendingPathComponent("config/localconfig.vdf")
             guard let original = try? String(contentsOf: file, encoding: .utf8) else { continue }
             var text = original
-            for (appID, option) in required.sorted(by: { $0.key < $1.key }) {
+            for (appID, option) in activeRules.sorted(by: { $0.key < $1.key }) {
                 if let changed = adding(option, appID: appID, to: text) { text = changed }
             }
             guard text != original else { continue }
@@ -41,7 +46,11 @@ enum SteamLaunchOptions {
         if let existing = entries.first(where: { $0.path == app + ["launchoptions"] }), let value = existing.value {
             let current = String(text[value])
             let words = current.lowercased().split(separator: " ").map(String.init)
-            guard !words.contains(where: rendererOptions.contains) else { return nil }
+            if rendererOptions.contains(option.lowercased()) {
+                guard !words.contains(where: rendererOptions.contains) else { return nil }
+            } else {
+                guard !words.contains(option.lowercased()) else { return nil }
+            }
             result.replaceSubrange(value, with: current.isEmpty ? option : "\(current) \(option)")
         } else if let block = entries.first(where: { $0.path == app && $0.blockStart != nil })?.blockStart {
             let tabs = String(repeating: "\t", count: app.count)

@@ -11,7 +11,9 @@ enum MoltenVKPatch {
     static func apply() {
         guard WineDistribution.buildTag == supportedBuild, WineInstaller.isInstalled,
               let bundled = Bundle.main.url(forResource: "MoltenVK-x86_64", withExtension: "bin") else { return }
-        install(bundled, into: WineEngine.standard.root.appendingPathComponent("lib", isDirectory: true))
+        for engine in [WineEngine.standard, WineEngine.dxmt] {
+            install(bundled, into: engine.root.appendingPathComponent("lib", isDirectory: true))
+        }
     }
 
     /// Dosya zaten aynıysa bir şey yapmaz. Değişim tek adımdadır; çalışan programlar eski dosyayı kullanmayı sürdürür.

@@ -94,6 +94,13 @@ enum LogAnalyzer {
                           suggestedGraphics: .standard))
         }
 
+        // DXMT: çizim yüzeyi oluşturulamadı
+        if lower.contains("failed to create metal view") {
+            add(Diagnosis(severity: .fatal, title: "DXMT bu programda görüntü oluşturamadı",
+                          explanation: "Program DXMT ile çalışmıyor. Ayarlar > Grafik bölümünden “Varsayılan”ı seçip yeniden deneyin.",
+                          suggestedGraphics: .standard))
+        }
+
         // 9) DirectX 12
         if (lower.contains("d3d12") && (lower.contains("not found") || lower.contains("failed") || lower.contains("err:")))
             || lower.contains("vkd3d") && lower.contains("err") {

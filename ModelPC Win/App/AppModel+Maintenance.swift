@@ -16,7 +16,7 @@ extension AppModel {
     /// Klasörlerin diskte kapladığı alanı hesaplar (arka planda).
     static func measureStorage() async -> StorageUsage {
         await Task.detached(priority: .utility) {
-            StorageUsage(wine: folderSize(AppPaths.wine) + folderSize(AppPaths.wineD3DMetal),
+            StorageUsage(wine: folderSize(AppPaths.wine) + folderSize(AppPaths.wineD3DMetal) + folderSize(AppPaths.wineDXMT),
                          environments: folderSize(AppPaths.environments),
                          downloads: folderSize(AppPaths.downloads),
                          logs: folderSize(AppPaths.logs))
@@ -58,7 +58,9 @@ extension AppModel {
         try? fm.removeItem(at: WineDistribution.markerURL)
         try? fm.removeItem(at: AppPaths.wine)
         try? fm.removeItem(at: AppPaths.wineD3DMetal)
+        try? fm.removeItem(at: AppPaths.wineDXMT)
         d3dMetalInstalled = false
+        dxmtInstalled = false
         sheet = nil
         setupComplete = false
         NSApp.windows.first { $0.identifier?.rawValue == "main" || $0.title == "ModelPC Win" }?.makeKeyAndOrderFront(nil)

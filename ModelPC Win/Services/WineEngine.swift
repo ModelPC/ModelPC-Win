@@ -23,6 +23,7 @@ struct WineEngine: Sendable {
 
     static var standard: WineEngine { WineEngine(root: AppPaths.wine) }
     static var d3dMetal: WineEngine { WineEngine(root: AppPaths.wineD3DMetal) }
+    static var dxmt: WineEngine { WineEngine(root: AppPaths.wineDXMT) }
 
     var bin: URL { root.appendingPathComponent("bin", isDirectory: true) }
 

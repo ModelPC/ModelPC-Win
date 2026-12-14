@@ -56,6 +56,8 @@ enum GraphicsBackend: String, Codable, CaseIterable, Identifiable {
     case dxvk
     /// Apple'ın Game Porting Toolkit'indeki DirectX 11/12 → Metal çevirisi.
     case d3dMetal
+    /// DirectX 10/11 → Metal (açık kaynaklı DXMT).
+    case dxmt
 
     var id: String { rawValue }
 
@@ -64,6 +66,7 @@ enum GraphicsBackend: String, Codable, CaseIterable, Identifiable {
         case .standard: return "Varsayılan"
         case .dxvk: return "DXVK (DirectX 10/11)"
         case .d3dMetal: return "D3DMetal (DirectX 11/12)"
+        case .dxmt: return "DXMT (DirectX 10/11, deneysel)"
         }
     }
 
@@ -75,6 +78,8 @@ enum GraphicsBackend: String, Codable, CaseIterable, Identifiable {
             return "DirectX 10/11 oyunlarında daha yüksek performans sağlayabilir. Önce “Ek bileşenler” bölümünden DXVK'yı kurun."
         case .d3dMetal:
             return "Apple'ın oyun çeviri katmanı. Yalnızca Apple Silicon Mac'lerde ve macOS 14 veya sonrasında çalışır. Önce “Ek bileşenler” bölümünden etkinleştirin."
+        case .dxmt:
+            return "DirectX 10/11'i doğrudan Metal'e çevirir. Deneyseldir: “Varsayılan” ile açılmayan oyunlarda deneyin. Apple Silicon ve macOS 15 gerekir. DirectX 12 oyunlarında işe yaramaz. Kurulumdan sonraki ilk açılış yarım dakika sürebilir."
         }
     }
 }
@@ -108,7 +113,8 @@ struct ProgramSettings: Codable, Hashable {
         fixedWindowHeight = try c.decodeIfPresent(Int.self, forKey: .fixedWindowHeight) ?? 800
         retinaMode = try c.decodeIfPresent(Bool.self, forKey: .retinaMode) ?? false
         arguments = try c.decodeIfPresent(String.self, forKey: .arguments) ?? ""
-        graphics = try c.decodeIfPresent(GraphicsBackend.self, forKey: .graphics) ?? .standard
+        // Daha yeni bir sürümün eklediği bilinmeyen bir değer bütün listenin okunmasını engellemesin.
+        graphics = (try? c.decodeIfPresent(GraphicsBackend.self, forKey: .graphics)) ?? .standard
         disks = try c.decodeIfPresent([String: Bool].self, forKey: .disks) ?? [:]
     }
 }

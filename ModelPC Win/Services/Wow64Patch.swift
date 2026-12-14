@@ -18,7 +18,7 @@ enum Wow64Patch {
     private static let jumps = [(0x1110, 0x1a00), (0x1214, 0x1a26), (0x1191, 0x1a4c), (0x127a, 0x1a4c)]
 
     static func apply() {
-        for engine in [WineEngine.standard, WineEngine.d3dMetal] {
+        for engine in [WineEngine.standard, WineEngine.d3dMetal, WineEngine.dxmt] {
             install(into: engine.root.appendingPathComponent("lib/wine/x86_64-windows", isDirectory: true))
         }
     }

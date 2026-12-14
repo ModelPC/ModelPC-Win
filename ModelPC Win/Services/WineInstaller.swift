@@ -48,8 +48,9 @@ enum WineInstaller {
         progress(.checking)
         if fm.fileExists(atPath: AppPaths.wine.path) { try fm.removeItem(at: AppPaths.wine) }
         try fm.moveItem(at: extractedRoot, to: AppPaths.wine)
-        // Eski D3DMetal kopyası artık farklı bir Wine'a ait; yeniden eklenmesi gerekir.
+        // Eski D3DMetal ve DXMT kopyaları artık farklı bir Wine'a ait; yeniden eklenmeleri gerekir.
         if fm.fileExists(atPath: AppPaths.wineD3DMetal.path) { try? fm.removeItem(at: AppPaths.wineD3DMetal) }
+        if fm.fileExists(atPath: AppPaths.wineDXMT.path) { try? fm.removeItem(at: AppPaths.wineDXMT) }
         // İnternetten gelen dosyalardaki karantina işaretini kaldır (varsa).
         _ = try? await ProcessRunner.run(URL(fileURLWithPath: "/usr/bin/xattr"),
                                          arguments: ["-dr", "com.apple.quarantine", AppPaths.wine.path])

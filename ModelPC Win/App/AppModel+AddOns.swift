@@ -66,4 +66,38 @@ extension AppModel {
             updateProgram(program.id) { $0.settings.graphics = .standard }
         }
     }
+
+    /// DXMT'yi indirip Wine'ın ayrı bir kopyasına kurar.
+    func installDXMT() {
+        guard dxmtJob == nil, !anyProgramRunning else { return }
+        if let problem = SystemInfo.diskSpaceProblem(needed: 2 * SystemInfo.gigabyte, for: "DXMT kurmak") {
+            alert = AlertItem(title: "Diskte yer kalmadı", message: problem)
+            return
+        }
+        dxmtJob = AddOnJob(title: "DXMT", message: "Hazırlanıyor…", fraction: nil)
+        Task {
+            do {
+                try await DXMTInstaller.install { message, fraction in
+                    Task { @MainActor in
+                        guard AppModel.shared.dxmtJob != nil else { return }
+                        AppModel.shared.dxmtJob?.message = message
+                        AppModel.shared.dxmtJob?.fraction = fraction
+                    }
+                }
+            } catch {
+                showError("DXMT kurulamadı", error)
+            }
+            dxmtJob = nil
+            dxmtInstalled = DXMTInstaller.isInstalled
+        }
+    }
+
+    func removeDXMT() {
+        guard dxmtJob == nil, !anyProgramRunning else { return }
+        DXMTInstaller.remove()
+        dxmtInstalled = false
+        for program in programs where program.settings.graphics == .dxmt {
+            updateProgram(program.id) { $0.settings.graphics = .standard }
+        }
+    }
 }

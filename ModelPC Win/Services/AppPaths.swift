@@ -4,6 +4,7 @@ import Foundation
 /// ~/Library/Application Support/ModelPC Win/
 ///   Wine/            → indirilen Wine (bin, lib, share)
 ///   Wine-D3DMetal/   → D3DMetal eklenmiş Wine kopyası (isteğe bağlı, APFS klonu)
+///   Wine-DXMT/       → DXMT eklenmiş Wine kopyası (isteğe bağlı, APFS klonu)
 ///   Environments/    → her programın ayrı Windows alanı
 ///   Downloads/       → indirilen kurulum dosyaları (önbellek)
 ///   Logs/            → program çıktıları
@@ -19,6 +20,7 @@ enum AppPaths {
 
     static var wine: URL { root.appendingPathComponent("Wine", isDirectory: true) }
     static var wineD3DMetal: URL { root.appendingPathComponent("Wine-D3DMetal", isDirectory: true) }
+    static var wineDXMT: URL { root.appendingPathComponent("Wine-DXMT", isDirectory: true) }
     /// Windows alanları: varsayılan olarak burada, kullanıcı başka bir konum seçebilir (bkz. `StorageLocation`).
     static var environments: URL { StorageLocation.current }
     static var downloads: URL { root.appendingPathComponent("Downloads", isDirectory: true) }

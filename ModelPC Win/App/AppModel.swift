@@ -64,6 +64,8 @@ final class AppModel: ObservableObject {
     @Published var addOnJobs: [UUID: AddOnJob] = [:]
     @Published var d3dMetalJob: String?
     @Published var d3dMetalInstalled: Bool
+    @Published var dxmtJob: AddOnJob?
+    @Published var dxmtInstalled: Bool
     @Published var icons: [UUID: NSImage] = [:]
     @Published var dockedPrograms: Set<UUID> = []
     /// Ana ekrandaki program çubuğuna sabitlenen programlar (soldan sağa).
@@ -130,6 +132,7 @@ final class AppModel: ObservableObject {
         AppPaths.createBaseFolders()
         setupComplete = WineInstaller.isInstalled && Rosetta.isInstalled()
         d3dMetalInstalled = D3DMetalInstaller.isInstalled
+        dxmtInstalled = DXMTInstaller.isInstalled
         load()
         reloadIcons()
         refreshDockState()
@@ -243,6 +246,7 @@ final class AppModel: ObservableObject {
     func finishSetup() {
         setupComplete = WineInstaller.isInstalled && Rosetta.isInstalled()
         d3dMetalInstalled = D3DMetalInstaller.isInstalled
+        dxmtInstalled = DXMTInstaller.isInstalled
         if setupComplete, !pendingURLs.isEmpty {
             let urls = pendingURLs
             pendingURLs = []

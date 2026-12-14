@@ -31,6 +31,7 @@ ModelPC Win/
 │   ├── ModelPCWin.entitlements       Sanal alan (App Sandbox) KAPALI
 │   ├── paketle.sh                    Sürümü yükseltir, derler ve .dmg paketler
 │   ├── MoltenVK/                     Düzeltilmiş MoltenVK'nin kaynağı ve derleme adımları
+│   ├── DXMT/                         DXMT köprüsünün kaynağı ve çizim testi
 │   └── SteamWebHelperWrapper/        Steam sarmalayıcısının kaynağı (wrapper.c + minilink.py)
 ├── ModelPC Win/
 │   ├── App/
@@ -59,6 +60,7 @@ ModelPC Win/
 │   │   ├── StoreCatalog.swift        Mağaza listesi ve en yeni sürümü bulan çözümleyici
 │   │   ├── SteamSupport.swift        Steam arayüzünün çizilmesi için sarmalayıcı ve seçenekler
 │   │   ├── SteamLaunchOptions.swift  Oyunlara gereken başlatma seçenekleri (CS2 → -vulkan)
+│   │   ├── DXMTInstaller.swift       DXMT'yi (DirectX 10/11 → Metal) Wine'ın ayrı bir kopyasına kurma
 │   │   ├── MoltenVKPatch.swift       Wine'daki MoltenVK'yi düzeltilmiş sürümle değiştirme
 │   │   ├── SteamGameMonitor.swift    Açılırken çöken Steam oyunlarını bulup yeniden başlatma
 │   │   ├── ChromiumSupport.swift     Electron/Chromium programlarını algılama ve seçenekleri
@@ -130,6 +132,7 @@ Ek bileşenlerin kaynakları:
 | Visual C++ 2015–2022 (x86 + x64) | Microsoft kalıcı bağlantıları `https://aka.ms/vc14/vc_redist.x86.exe`, `…x64.exe` | HTTPS (Microsoft her zaman en son sürümü verir, özet sabitlenemez) |
 | .NET 8 / .NET 10 Masaüstü | `https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe` (ve x86, 10.0) | HTTPS (en son yama) |
 | DXVK (macOS uyarlaması) | `Gcenx/DXVK-macOS` sürüm `v1.10.3-20230507-repack` | SHA-256 `acd1520ad105d8ef124a09c8e11a259a5dc8bdc565ad18e0e52693f9807b2477` |
+| DXMT | `3Shain/dxmt` sürüm `v0.81` | SHA-256 `476e59eccd974c3dc74510ea8a9d8d923684414ff1a67c3c76d919cc05eccbe3` |
 | D3DMetal | Apple **Game Porting Toolkit** — kullanıcı developer.apple.com'dan kendisi indirir | Apple, D3DMetal'in başka uygulamalarla dağıtılmasına izin vermediği için uygulama bunu indiremez; kullanıcının seçtiği .dmg'den kopyalanır |
 
 ---
@@ -187,6 +190,7 @@ ModelPC Win, Windows'un kendisini değil, Wine'ın Windows API'lerini yeniden uy
 **Çalışabilir ama garanti yok:**
 - **DirectX 12 oyunları:** yalnızca Apple Silicon'da D3DMetal ile. ⚠️ Apple'ın D3DMetal'i CrossOver tabanlı Wine için hazırlanmıştır; bu uygulamanın kullandığı **resmi Wine 11.0 ile uyumu deneyseldir** — bazı oyunlarda hiç açılmayabilir. Intel Mac'lerde DirectX 12 desteği yok sayılmalıdır.
 - **DXVK:** macOS uyarlaması yalnızca **DirectX 10/11** içindir ve deneyseldir (MoltenVK'nın Vulkan desteği sınırlı).
+- **DXMT:** DirectX 10/11'i doğrudan Metal'e çevirir (deneysel; Apple Silicon ve macOS 15+). Steam'de seçilirse Steam'den açılan oyunlarda da geçerlidir; Counter-Strike 2 yine Vulkan ile açılır (değiştirmek için oyunun Steam'deki başlatma seçeneklerine `-dx11` yazın).
 - **OpenGL 4.2+ veya Vulkan'a doğrudan ihtiyaç duyan** programlar (macOS OpenGL 4.1'de kalmıştır).
 - **Büyük ticari paketler:** Microsoft Office 2016 ve sonrası, Adobe Creative Cloud, AutoCAD, Visual Studio — çoğunlukla kurulmaz veya düzgün çalışmaz.
 - **WPF arayüzlü .NET Framework** programları (açık kaynaklı Mono katmanı WPF'i kısmen destekler) ve CEF tabanlı başlatıcılar (Epic, Battle.net, EA app: açılabilir ama pencereleri boş kalabilir). Steam ve Electron programları (ör. VS Code) için gereken ayarlar otomatik uygulanır.
@@ -202,6 +206,7 @@ Bir programın Wine ile çalışıp çalışmadığını önceden görmek için:
 ~/Library/Application Support/ModelPC Win/
   Wine/              ~670 MB Windows uyumluluk motoru
   Wine-D3DMetal/     ~0      D3DMetal eklendiyse (APFS klonu, neredeyse yer kaplamaz)
+  Wine-DXMT/         ~60 MB  DXMT kurulduysa (APFS klonu + DXMT dosyaları)
   Environments/<id>/ her programın Windows alanı (C: sürücüsü = drive_c)
   Downloads/         indirilen Visual C++/.NET/DXVK kurulum dosyaları (önbellek)
   Logs/              program çıktıları
@@ -252,7 +257,7 @@ ayarlar) tamamen silinir; Mac'teki orijinal `.exe` dosyanız silinmez. Uygulamay
 
 ModelPC Win [MIT lisansı](LICENSE) ile dağıtılır.
 
-Wine, DXVK, Visual C++, .NET, D3DMetal ve mağazadaki programlar bu lisansın kapsamında değildir; uygulamayla birlikte dağıtılmaz,
+Wine, DXVK, DXMT, Visual C++, .NET, D3DMetal ve mağazadaki programlar bu lisansın kapsamında değildir; uygulamayla birlikte dağıtılmaz,
 kendi kaynaklarından indirilir ve kendi lisanslarına tabidir.
 
 Uygulama, düzeltilmiş bir [MoltenVK](https://github.com/KhronosGroup/MoltenVK) kitaplığı içerir (Apache 2.0; bkz. `Support/MoltenVK/README.md`
