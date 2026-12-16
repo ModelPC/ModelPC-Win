@@ -141,10 +141,10 @@ enum D3DMetalInstaller {
         WineEngine.d3dMetal.isInstalled && FileManager.default.fileExists(atPath: frameworkURL.path)
     }
 
-    static let downloadPage = URL(string: "https://developer.apple.com/download/all/?q=game%20porting%20toolkit")!
+    static let downloadPage = URL(string: "https://developer.apple.com/download/all/?q=Evaluation%20environment%20for%20Windows%20games")!
 
     /// - Parameter source: GPTK .dmg dosyası veya bu disk görüntüsü açıldığında görünen klasör.
-    static func importToolkit(from source: URL, status: @escaping AddOnInstaller.Status) async throws {
+    static func importToolkit(from source: URL, allowNested: Bool = true, status: @escaping AddOnInstaller.Status) async throws {
         guard SystemInfo.supportsD3DMetal else {
             throw AppError("D3DMetal yalnızca Apple Silicon (M serisi) Mac'lerde ve macOS 14 veya sonrasında kullanılabilir.")
         }
@@ -173,7 +173,12 @@ enum D3DMetalInstaller {
         }
 
         do {
-            try await copyToolkit(from: searchRoot, status: status)
+            // "Game Porting Toolkit" paketinin içinde D3DMetal ayrı bir disk görüntüsünde durabilir.
+            if findRedistLib(in: searchRoot) == nil, allowNested, let inner = nestedImage(in: searchRoot) {
+                try await importToolkit(from: inner, allowNested: false, status: status)
+            } else {
+                try await copyToolkit(from: searchRoot, status: status)
+            }
         } catch {
             if let mountPoint { await detach(mountPoint) }
             throw error
@@ -205,6 +210,11 @@ enum D3DMetalInstaller {
         guard isInstalled else {
             throw AppError("D3DMetal eklenemedi.")
         }
+    }
+
+    private static func nestedImage(in root: URL) -> URL? {
+        let items = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        return items.first { $0.pathExtension.lowercased() == "dmg" && $0.lastPathComponent.lowercased().contains("evaluation environment") }
     }
 
     /// GPTK içinde `…/redist/lib` klasörünü bulur (içinde `external/D3DMetal.framework` bulunan klasör).

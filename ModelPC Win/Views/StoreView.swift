@@ -41,7 +41,12 @@ struct StoreView: View {
         .frame(width: 720, height: 560)
         // Ana ekrana bağlı uyarılar bu pencere açıkken görünmez; indirme hataları ve bilgi mesajları burada gösterilir.
         .alert(item: $model.alert) { item in
-            Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("Tamam")))
+            if item.offersDirectX12 {
+                return Alert(title: Text(item.title), message: Text(item.message),
+                             primaryButton: .default(Text("DirectX 12 Desteği Ekle…")) { model.sheet = .directX12(item.programID) },
+                             secondaryButton: .cancel(Text("Tamam")))
+            }
+            return Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("Tamam")))
         }
     }
 

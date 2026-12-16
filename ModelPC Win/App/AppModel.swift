@@ -20,10 +20,13 @@ enum ActiveSheet: Identifiable {
     case log(UUID)
     case install(InstallSession)
     case store
+    /// DirectX 12 (D3DMetal) ekleme adımları; Steam'den geldiyse Steam programının kimliği.
+    case directX12(UUID?)
 
     var id: String {
         switch self {
         case .store: return "store"
+        case .directX12: return "directx12"
         case .settings(let id): return "settings-\(id)"
         case .log(let id): return "log-\(id)"
         case .install(let session): return "install-\(session.id)"
@@ -37,6 +40,17 @@ struct AlertItem: Identifiable {
     let message: String
     var programID: UUID?
     var offersLog = false
+    var offersDirectX12 = false
+
+    /// Yalnızca DirectX 12 ile çalışan bir Steam oyunu açılırken çöktüğünde gösterilir.
+    static func needsDirectX12(game: String, steamID: UUID) -> AlertItem {
+        let reason = "Bu oyun yalnızca DirectX 12 ile çalışır. ModelPC Win'in şu anki grafik ayarı oyunun istediği DirectX 12 düzeyini sağlayamıyor; bu yüzden oyun açılırken kapanıyor."
+        return AlertItem(title: "“\(game)” DirectX 12 istiyor",
+                         message: SystemInfo.supportsD3DMetal
+                             ? reason + "\n\nApple'ın D3DMetal bileşenini ekleyip deneyebilirsiniz. Bu destek deneyseldir; oyunun açılacağı garanti değildir."
+                             : reason + "\n\nGereken D3DMetal bileşeni yalnızca Apple Silicon ve macOS 14 veya sonrasında çalıştığı için bu Mac'te bir çözümü yok.",
+                         programID: steamID, offersDirectX12: SystemInfo.supportsD3DMetal)
+    }
 }
 
 enum AppWindowTarget: Equatable {

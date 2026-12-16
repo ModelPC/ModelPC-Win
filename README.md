@@ -62,7 +62,7 @@ ModelPC Win/
 │   │   ├── SteamLaunchOptions.swift  Oyunlara gereken başlatma seçenekleri (CS2 → -vulkan)
 │   │   ├── DXMTInstaller.swift       DXMT'yi (DirectX 10/11 → Metal) Wine'ın ayrı bir kopyasına kurma
 │   │   ├── MoltenVKPatch.swift       Wine'daki MoltenVK'yi düzeltilmiş sürümle değiştirme
-│   │   ├── SteamGameMonitor.swift    Açılırken çöken Steam oyunlarını bulup yeniden başlatma
+│   │   ├── SteamGameMonitor.swift    Açılırken çöken Steam oyunlarını bulup yeniden başlatma; DirectX 12 uyarısı
 │   │   ├── ChromiumSupport.swift     Electron/Chromium programlarını algılama ve seçenekleri
 │   │   ├── StorageLocation.swift     Windows alanlarının konumu, disk denetimi ve güvenli taşıma
 │   │   ├── DiskAccess.swift          Harici diskleri ve NAS paylaşımlarını programlara açma
@@ -75,6 +75,7 @@ ModelPC Win/
 │   │   ├── ProgramSettingsView.swift Program ayarları ve ek bileşenler
 │   │   ├── AppSettingsView.swift     Uygulama Ayarları (⌘,): varsayılanlar, D3DMetal, depolama, hakkında
 │   │   ├── StoreView.swift           Mağaza sayfası
+│   │   ├── DirectX12View.swift       DirectX 12 (D3DMetal) desteğini ekleme adımları
 │   │   ├── LogView.swift             "Günlüğü göster" + olası nedenler
 │   │   └── InstallFlowView.swift     Kurulum akışı ekranı
 │   └── Assets.xcassets               Uygulama simgesi ve vurgu rengi
@@ -188,7 +189,7 @@ ModelPC Win, Windows'un kendisini değil, Wine'ın Windows API'lerini yeniden uy
 - **AVX-512 isteyen** programlar (Rosetta 2 desteklemez). AVX2 isteyenler yalnızca macOS 15+ Rosetta'da ve kısmen çalışabilir.
 
 **Çalışabilir ama garanti yok:**
-- **DirectX 12 oyunları:** yalnızca Apple Silicon'da D3DMetal ile. ⚠️ Apple'ın D3DMetal'i CrossOver tabanlı Wine için hazırlanmıştır; bu uygulamanın kullandığı **resmi Wine 11.0 ile uyumu deneyseldir** — bazı oyunlarda hiç açılmayabilir. Intel Mac'lerde DirectX 12 desteği yok sayılmalıdır.
+- **DirectX 12 oyunları:** yalnızca Apple Silicon'da D3DMetal ile. ⚠️ Apple'ın D3DMetal'i CrossOver tabanlı Wine için hazırlanmıştır; bu uygulamanın kullandığı **resmi Wine 11.0 ile uyumu deneyseldir** — bazı oyunlarda hiç açılmayabilir. Intel Mac'lerde DirectX 12 desteği yok sayılmalıdır. Cyberpunk 2077 gibi yalnızca DirectX 12 ile çalışan bilinen Steam oyunları açılırken çökerse uygulama nedenini söyler ve bileşeni ekleme adımlarını gösterir (Yardım ▸ DirectX 12 Desteği Ekle…).
 - **DXVK:** macOS uyarlaması yalnızca **DirectX 10/11** içindir ve deneyseldir (MoltenVK'nın Vulkan desteği sınırlı).
 - **DXMT:** DirectX 10/11'i doğrudan Metal'e çevirir (deneysel; Apple Silicon ve macOS 15+). Steam'de seçilirse Steam'den açılan oyunlarda da geçerlidir; Counter-Strike 2 yine Vulkan ile açılır (değiştirmek için oyunun Steam'deki başlatma seçeneklerine `-dx11` yazın).
 - **OpenGL 4.2+ veya Vulkan'a doğrudan ihtiyaç duyan** programlar (macOS OpenGL 4.1'de kalmıştır).

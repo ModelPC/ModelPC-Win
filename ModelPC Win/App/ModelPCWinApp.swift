@@ -78,8 +78,8 @@ struct ModelPCWinApp: App {
                 Button("Program Uyumluluk Veritabanı (Wine AppDB)") {
                     NSWorkspace.shared.open(URL(string: "https://appdb.winehq.org")!)
                 }
-                Button("Game Porting Toolkit'i İndir (Apple)") {
-                    NSWorkspace.shared.open(D3DMetalInstaller.downloadPage)
+                Button("DirectX 12 Desteği Ekle…") {
+                    model.sheet = .directX12(model.programs.first { SteamSupport.isSteam($0.executableURL) }?.id)
                 }
             }
         }

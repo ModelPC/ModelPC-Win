@@ -167,13 +167,17 @@ extension AppModel {
                 guard !Task.isCancelled, let self, self.runStates[steam.id] == .running else { continue }
                 let new = SteamGameMonitor.newLines(in: log, from: offset)
                 offset = new.offset
-                for event in monitor.process(new.text) {
+                let directX12 = self.program(steam.id)?.settings.graphics == .d3dMetal
+                for event in monitor.process(new.text, directX12Available: directX12) {
                     switch event {
                     case .retry(let appID, _):
                         // Steam'in oyunun kapandığını kaydetmesi için kısa bir süre tanı.
                         try? await Task.sleep(nanoseconds: 5_000_000_000)
                         guard !Task.isCancelled, self.runStates[steam.id] == .running else { return }
                         await self.sendToRunningSteam("steam://rungameid/\(appID)", steam: steam, env: env)
+                    case .needsDirectX12(let appID):
+                        let name = SteamGameMonitor.gameName(appID: appID, steamExecutable: steam.executableURL, environment: env) ?? "Oyun"
+                        self.alert = .needsDirectX12(game: name, steamID: steam.id)
                     case .gaveUp(let appID):
                         let name = SteamGameMonitor.gameName(appID: appID, steamExecutable: steam.executableURL, environment: env) ?? "Oyun"
                         self.alert = AlertItem(title: "“\(name)” açılamadı",

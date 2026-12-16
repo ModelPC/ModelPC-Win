@@ -11,11 +11,27 @@ struct SteamGameMonitor {
         case retry(appID: Int, attempt: Int)
         /// Deneme hakkı bitti; kullanıcıya bildir.
         case gaveUp(appID: Int)
+        /// Yalnızca DirectX 12 ile çalışan oyun açılırken çöktü; yeniden başlatmak işe yaramaz.
+        case needsDirectX12(appID: Int)
     }
+
+    /// Steam sayfasında en düşük gereksinimi "DirectX 12" olan popüler oyunlar. Wine'ın kendi DirectX 12'si
+    /// (vkd3d + MoltenVK) macOS'ta yalnızca 11_0 özellik düzeyini verebildiğinden bunlar açılırken çöker.
+    static let directX12Games: Set<Int> = [
+        1091500, // Cyberpunk 2077
+        1245620, // ELDEN RING
+        1716740, // Starfield
+        1293830, // Forza Horizon 4
+        1551360, // Forza Horizon 5
+        2246340, // Monster Hunter Wilds
+        990080,  // Hogwarts Legacy
+    ]
 
     /// Bu süreden sonraki çökmeler açılış sorunu sayılmaz; oyun kendiliğinden yeniden başlatılmaz.
     static let startupWindow: TimeInterval = 60
     static let maxRetries = 3
+    /// Son çökmenin üzerinden bu kadar geçtiyse deneme sayacı baştan başlar.
+    static let retryMemory: TimeInterval = 600
 
     /// Windows'un çökme kodları: erişim hatası, geçersiz komut, yığın taşması, geçersiz yığın çerçevesi…
     /// Normal kapanış (0), oyunun kendi hata kodları ve "Durdur" (1) bu aralıkta değildir.
@@ -26,14 +42,15 @@ struct SteamGameMonitor {
     }
 
     private var started: [Int: (appID: Int, at: Date)] = [:]
-    private var retries: [Int: Int] = [:]
+    private var retries: [Int: (count: Int, at: Date)] = [:]
 
     /// Günlüğe eklenen satırları işler.
-    mutating func process(_ text: String) -> [Event] {
-        text.split(whereSeparator: \.isNewline).compactMap { handle(String($0)) }
+    /// - Parameter directX12Available: D3DMetal kullanılıyor; DirectX 12 oyunları da sıradan oyun gibi izlenir.
+    mutating func process(_ text: String, directX12Available: Bool = false) -> [Event] {
+        text.split(whereSeparator: \.isNewline).compactMap { handle(String($0), directX12Available: directX12Available) }
     }
 
-    private mutating func handle(_ line: String) -> Event? {
+    private mutating func handle(_ line: String, directX12Available: Bool) -> Event? {
         guard let date = Self.date(of: line) else { return nil }
         if let m = Self.match(#"AppID (\d+) adding PID (\d+) as a tracked process"#, line), let app = Int(m[0]), let pid = Int(m[1]) {
             started[pid] = (app, date)
@@ -42,16 +59,24 @@ struct SteamGameMonitor {
         guard let m = Self.match(#"AppID (\d+) no longer tracking PID (\d+), exit code (-?\d+)"#, line),
               let app = Int(m[0]), let pid = Int(m[1]), let code = Int(m[2]),
               let start = started.removeValue(forKey: pid), start.appID == app else { return nil }
-        guard Self.isCrash(code), date.timeIntervalSince(start.at) <= Self.startupWindow else {
-            retries[app] = nil
+        let duration = date.timeIntervalSince(start.at)
+        guard Self.isCrash(code), duration <= Self.startupWindow else {
+            // Önyükleyiciler (ör. REDprelauncher) asıl oyundan önce 0 koduyla hemen kapanır; bu, oyunun
+            // açıldığı anlamına gelmez. Sayaç sıfırlansaydı çöken oyun sonsuza dek yeniden başlatılırdı.
+            if code != 0 || duration > Self.startupWindow { retries[app] = nil }
             return nil
         }
-        let attempt = (retries[app] ?? 0) + 1
+        if !directX12Available, Self.directX12Games.contains(app) {
+            retries[app] = nil
+            return .needsDirectX12(appID: app)
+        }
+        let previous = retries[app].flatMap { date.timeIntervalSince($0.at) <= Self.retryMemory ? $0.count : nil } ?? 0
+        let attempt = previous + 1
         if attempt > Self.maxRetries {
             retries[app] = nil
             return .gaveUp(appID: app)
         }
-        retries[app] = attempt
+        retries[app] = (attempt, date)
         return .retry(appID: app, attempt: attempt)
     }
 

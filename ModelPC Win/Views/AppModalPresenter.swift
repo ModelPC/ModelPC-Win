@@ -64,11 +64,21 @@ struct AppModalPresenter: ViewModifier {
                         InstallFlowView(session: session)
                     case .store:
                         StoreView()
+                    case .directX12(let steamID):
+                        DirectX12View(programID: steamID)
                     }
                 }
                 .environmentObject(model)
             }
             .alert(item: alertBinding) { item in
+                if item.offersDirectX12 {
+                    return Alert(title: Text(item.title), message: Text(item.message),
+                                 primaryButton: .default(Text("DirectX 12 Desteği Ekle…")) {
+                                     model.activeWindow = window
+                                     model.sheet = .directX12(item.programID)
+                                 },
+                                 secondaryButton: .cancel(Text("Tamam")))
+                }
                 if item.offersLog, let id = item.programID {
                     return Alert(title: Text(item.title), message: Text(item.message),
                                  primaryButton: .default(Text("Günlüğü Göster")) {
