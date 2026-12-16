@@ -13,7 +13,15 @@ struct SteamGameMonitor {
         case gaveUp(appID: Int)
         /// Yalnızca DirectX 12 ile çalışan oyun açılırken çöktü; yeniden başlatmak işe yaramaz.
         case needsDirectX12(appID: Int)
+        /// Hile koruması yüzünden Wine'da hiç çalışmayan oyun kapandı; yeniden başlatmak işe yaramaz.
+        case blockedByAntiCheat(appID: Int)
     }
+
+    /// Hile koruması Wine'da başlamadığı için hiç açılmadığı görülen oyunlar. Çökme kodu vermeden,
+    /// kendi hata penceresini gösterip 0 koduyla kapandıklarından çökme sayacına takılmazlar.
+    static let antiCheatGames: Set<Int> = [
+        578080, // PUBG: BATTLEGROUNDS ("Initialization error 1")
+    ]
 
     /// Steam sayfasında en düşük gereksinimi "DirectX 12" olan popüler oyunlar. Wine'ın kendi DirectX 12'si
     /// (vkd3d + MoltenVK) macOS'ta yalnızca 11_0 özellik düzeyini verebildiğinden bunlar açılırken çöker.
@@ -59,6 +67,8 @@ struct SteamGameMonitor {
         guard let m = Self.match(#"AppID (\d+) no longer tracking PID (\d+), exit code (-?\d+)"#, line),
               let app = Int(m[0]), let pid = Int(m[1]), let code = Int(m[2]),
               let start = started.removeValue(forKey: pid), start.appID == app else { return nil }
+        // 1: kullanıcı Steam'den durdurdu.
+        if Self.antiCheatGames.contains(app) { return code == 1 ? nil : .blockedByAntiCheat(appID: app) }
         let duration = date.timeIntervalSince(start.at)
         guard Self.isCrash(code), duration <= Self.startupWindow else {
             // Önyükleyiciler (ör. REDprelauncher) asıl oyundan önce 0 koduyla hemen kapanır; bu, oyunun
@@ -123,6 +133,30 @@ struct SteamGameMonitor {
 
     /// Oyunun adı (Steam kütüphanelerindeki appmanifest dosyasından).
     static func gameName(appID: Int, steamExecutable: URL, environment: WinEnvironment) -> String? {
+        manifest(appID: appID, steamExecutable: steamExecutable, environment: environment)?.name
+    }
+
+    /// Oyunun klasöründeki hile koruma sisteminin adı (yoksa nil). Ağ diskinde yavaş olabilir; ana iş parçacığında çağırmayın.
+    static func antiCheat(appID: Int, steamExecutable: URL, environment: WinEnvironment) -> String? {
+        manifest(appID: appID, steamExecutable: steamExecutable, environment: environment)?.folder.flatMap(antiCheat(in:))
+    }
+
+    static func antiCheat(in folder: URL) -> String? {
+        guard let items = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey],
+                                                         options: [.skipsHiddenFiles]) else { return nil }
+        var visited = 0
+        for case let url as URL in items {
+            visited += 1
+            if visited > 5000 { return nil }
+            if items.level >= 4 { items.skipDescendants() }
+            let name = url.lastPathComponent.lowercased()
+            let system = name == "battleye" ? "BattlEye" : name.hasPrefix("easyanticheat") ? "Easy Anti-Cheat" : nil
+            if let system, (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { return system }
+        }
+        return nil
+    }
+
+    private static func manifest(appID: Int, steamExecutable: URL, environment: WinEnvironment) -> (name: String, folder: URL?)? {
         let steam = steamExecutable.deletingLastPathComponent()
         var folders = [steam]
         if let list = try? String(contentsOf: steam.appendingPathComponent("steamapps/libraryfolders.vdf"), encoding: .utf8),
@@ -135,7 +169,10 @@ struct SteamGameMonitor {
         }
         for folder in folders {
             let file = folder.appendingPathComponent("steamapps/appmanifest_\(appID).acf")
-            if let text = try? String(contentsOf: file, encoding: .utf8), let m = match(#""name"\s+"([^"]+)""#, text) { return m[0] }
+            if let text = try? String(contentsOf: file, encoding: .utf8), let m = match(#""name"\s+"([^"]+)""#, text) {
+                let directory = match(#""installdir"\s+"([^"]+)""#, text)?.first
+                return (m[0], directory.map { folder.appendingPathComponent("steamapps/common/\($0)", isDirectory: true) })
+            }
         }
         return nil
     }

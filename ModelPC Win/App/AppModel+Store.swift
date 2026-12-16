@@ -178,8 +178,20 @@ extension AppModel {
                     case .needsDirectX12(let appID):
                         let name = SteamGameMonitor.gameName(appID: appID, steamExecutable: steam.executableURL, environment: env) ?? "Oyun"
                         self.alert = .needsDirectX12(game: name, steamID: steam.id)
+                    case .blockedByAntiCheat(let appID):
+                        let name = SteamGameMonitor.gameName(appID: appID, steamExecutable: steam.executableURL, environment: env) ?? "Oyun"
+                        self.alert = .blockedByAntiCheat(game: name, system: nil, steamID: steam.id)
                     case .gaveUp(let appID):
                         let name = SteamGameMonitor.gameName(appID: appID, steamExecutable: steam.executableURL, environment: env) ?? "Oyun"
+                        let executable = steam.executableURL
+                        let system = await Task.detached {
+                            SteamGameMonitor.antiCheat(appID: appID, steamExecutable: executable, environment: env)
+                        }.value
+                        guard !Task.isCancelled else { return }
+                        if let system {
+                            self.alert = .blockedByAntiCheat(game: name, system: system, steamID: steam.id)
+                            continue
+                        }
                         self.alert = AlertItem(title: "“\(name)” açılamadı",
                                                message: "Oyun art arda \(SteamGameMonitor.maxRetries + 1) kez açılırken çöktü. Bu oyun Wine ile çalışmıyor olabilir. Biraz sonra yeniden deneyebilir ya da Steam'in ayarlarından Grafik seçeneğini değiştirebilirsiniz.",
                                                programID: steam.id, offersLog: true)

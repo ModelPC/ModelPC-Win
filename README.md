@@ -62,7 +62,7 @@ ModelPC Win/
 │   │   ├── SteamLaunchOptions.swift  Oyunlara gereken başlatma seçenekleri (CS2 → -vulkan)
 │   │   ├── DXMTInstaller.swift       DXMT'yi (DirectX 10/11 → Metal) Wine'ın ayrı bir kopyasına kurma
 │   │   ├── MoltenVKPatch.swift       Wine'daki MoltenVK'yi düzeltilmiş sürümle değiştirme
-│   │   ├── SteamGameMonitor.swift    Açılırken çöken Steam oyunlarını bulup yeniden başlatma; DirectX 12 uyarısı
+│   │   ├── SteamGameMonitor.swift    Açılırken çöken Steam oyunlarını bulup yeniden başlatma; DirectX 12 ve hile koruması uyarıları
 │   │   ├── ChromiumSupport.swift     Electron/Chromium programlarını algılama ve seçenekleri
 │   │   ├── StorageLocation.swift     Windows alanlarının konumu, disk denetimi ve güvenli taşıma
 │   │   ├── DiskAccess.swift          Harici diskleri ve NAS paylaşımlarını programlara açma
@@ -182,7 +182,7 @@ Ek bileşenlerin kaynakları:
 ModelPC Win, Windows'un kendisini değil, Wine'ın Windows API'lerini yeniden uyguladığı katmanı kullanır. Dürüst olmak gerekirse:
 
 **Çalışmaz:**
-- **Çekirdek düzeyinde hile koruması olan oyunlar:** Valorant (Vanguard), Fortnite, Call of Duty (Ricochet), PUBG, Apex Legends, Rainbow Six Siege, League of Legends, FACEIT, ESEA vb. EasyAntiCheat / BattlEye kullanan çevrimiçi oyunların çoğu. Bu korumalar Windows çekirdeğine sürücü yükler; macOS'ta mümkün değildir. Hesap yasaklanma riski de vardır.
+- **Çekirdek düzeyinde hile koruması olan oyunlar:** Valorant (Vanguard), Fortnite, Call of Duty (Ricochet), PUBG, Apex Legends, Rainbow Six Siege, League of Legends, FACEIT, ESEA vb. EasyAntiCheat / BattlEye kullanan çevrimiçi oyunların çoğu. Bu korumalar Windows çekirdeğine sürücü yükler; macOS'ta mümkün değildir. Hesap yasaklanma riski de vardır. PUBG kapandığında ve klasöründe BattlEye / Easy Anti-Cheat bulunan bir Steam oyunu art arda çöktüğünde uygulama nedenini söyler.
 - **Sürücü (.sys) gerektiren yazılımlar:** donanım sürücüleri, yazıcı/tarayıcı sürücüleri, USB lisans anahtarı (dongle) isteyen programlar, VPN istemcileri (TAP/WireGuard sürücüsü), virüsten koruma yazılımları, disk/bölümleme araçları, sanal sürücü (ISO bağlama) araçları, oyun kumandası/RGB yazılımları, bazı kopya koruma sistemleri (eski SecuROM/StarForce).
 - **Windows'un sistem bileşenlerine bağımlı yazılımlar:** Windows Mağazası (UWP/MSIX) uygulamaları, Hyper-V/WSL, sistem bakım ve kayıt defteri temizleme araçları, Windows güncellemeleri.
 - **16 bit (Windows 3.x dönemi) programlar** ve yalnızca **ARM64 Windows** için derlenmiş programlar.

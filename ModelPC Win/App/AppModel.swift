@@ -42,6 +42,19 @@ struct AlertItem: Identifiable {
     var offersLog = false
     var offersDirectX12 = false
 
+    /// - Parameter system: oyunun klasöründe bulunan koruma; oyunun çalışmadığı zaten biliniyorsa nil.
+    static func blockedByAntiCheat(game: String, system: String?, steamID: UUID) -> AlertItem {
+        let advice = "Bu tür korumalar Windows çekirdeğine sürücü yükler; macOS'ta bu mümkün değildir. Ayarları değiştirmek sorunu çözmez. Korumayı atlatmaya çalışmayın, hesabınız kalıcı olarak yasaklanabilir.\n\nOyunu bir Windows bilgisayarda ya da destekliyorsa bir bulut oyun hizmetinde oynayabilirsiniz."
+        if let system {
+            return AlertItem(title: "“\(game)” açılamadı",
+                             message: "Oyun art arda çöktü. Klasöründe \(system) hile koruması var; en olası neden bu.\n\n" + advice,
+                             programID: steamID, offersLog: true)
+        }
+        return AlertItem(title: "“\(game)” ModelPC Win'de çalışmaz",
+                         message: "Bu oyunun hile koruması Wine altında çalışmıyor; oyun bu yüzden açılmadan kapanıyor.\n\n" + advice,
+                         programID: steamID)
+    }
+
     /// Yalnızca DirectX 12 ile çalışan bir Steam oyunu açılırken çöktüğünde gösterilir.
     static func needsDirectX12(game: String, steamID: UUID) -> AlertItem {
         let reason = "Bu oyun yalnızca DirectX 12 ile çalışır. ModelPC Win'in şu anki grafik ayarı oyunun istediği DirectX 12 düzeyini sağlayamıyor; bu yüzden oyun açılırken kapanıyor."
